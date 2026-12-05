@@ -122,6 +122,12 @@ def _opt(key: str, current: dict, default: Any = None):
     return vol.Optional(key, description={"suggested_value": value})
 
 
+def _pre(key: str, value: Any):
+    """A box inside a section, filled in but never "required": Home Assistant
+    can leave a section's own defaults out, and then won't let you submit."""
+    return vol.Optional(key, description={"suggested_value": value})
+
+
 def _pickup(value: str | None) -> str:
     """'always' from 2.1 is now plain 'auto'."""
     return value if value in ("auto", "saver", "off") else "auto"
@@ -519,21 +525,21 @@ class ArRemoteComposer(OptionsFlow):
         }
         off: dict[str, dict] = {
             "room_off": {
-                vol.Required("off_ask", default=bool(room.get("off_ask", True))): BooleanSelector(),
+                _pre("off_ask", bool(room.get("off_ask", True))): BooleanSelector(),
             },
             "turns_off": {
                 _opt("off_extra", room, []): _any(multiple=True),
                 _opt("off_action", room): _ent(ACTION_DOMAINS),
             },
             "your_choice": {
-                vol.Required("off_lights_mode", default=off_mode(room, "lights")): _select(OFF_MODES, key="off_mode"),
-                vol.Required("off_climate_mode", default=off_mode(room, "climate")): _select(OFF_MODES, key="off_mode"),
+                _pre("off_lights_mode", off_mode(room, "lights")): _select(OFF_MODES, key="off_mode"),
+                _pre("off_climate_mode", off_mode(room, "climate")): _select(OFF_MODES, key="off_mode"),
                 _opt("off_choice_off", room, []): _any(multiple=True),
                 _opt("off_choice_on", room, []): _any(multiple=True),
             },
             "stays_on": {
                 _opt("off_delayed", {"off_delayed": [d["entity"] for d in _timed(room.get("off_delayed"))]}, []): _any(multiple=True),
-                vol.Required("off_delay_minutes", default=_number(room.get("off_delay_minutes"), 10)): NumberSelector(
+                _pre("off_delay_minutes", _number(room.get("off_delay_minutes"), 10)): NumberSelector(
                     NumberSelectorConfig(min=0.5, max=720, step=0.5, mode=NumberSelectorMode.BOX, unit_of_measurement="min")
                 ),
             },
@@ -543,7 +549,7 @@ class ArRemoteComposer(OptionsFlow):
         }
         for name, inner in off.items():
             if section is not None:
-                fields[vol.Optional(name, default={})] = section(vol.Schema(inner), {"collapsed": False})
+                fields[vol.Optional(name)] = section(vol.Schema(inner), {"collapsed": False})
             else:
                 fields.update(inner)
         return vol.Schema(fields)
@@ -1226,7 +1232,9 @@ class ArRemoteComposer(OptionsFlow):
             if section is not None:
                 sub = {}
                 for key, (value, selector) in inner.items():
-                    if key in ("do", "wait", "on_room_off", "on_change"):
+                    if key in ("on_room_off", "on_change"):
+                        sub[_pre(key, value)] = selector
+                    elif key in ("do", "wait"):
                         sub[vol.Required(key, default=value)] = selector
                     else:
                         sub[_opt(key, {key: value})] = selector
