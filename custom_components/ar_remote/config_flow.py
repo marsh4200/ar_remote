@@ -41,6 +41,7 @@ from .icon_library import ICON_LIBRARY
 from .project import OFF_MODES, off_mode, parse_ir_lines, room_off_plan
 from .const import (
     ACTION_DOMAINS,
+    end_runs,
     COMMAND_SETS,
     CONF_ADB_PORT,
     CONF_HOST,
@@ -157,6 +158,9 @@ SLOT_DOMAINS = [
 STEP_COUNT = 8
 DO_OPTIONS = ["on", "off", "dim", "toggle", "press"]
 STEP_LABELS = {"entities": "devices", "do": "do", "level": "level (%)", "wait": "then wait (s)"}
+# Off steps only: when each one runs (Room Off, switching to another activity).
+END_LABELS = {"on_room_off": "run at Room Off", "on_change": "run when switching activity"}
+
 
 try:  # form sections (Home Assistant 2024.8+): one box per step
     from homeassistant.data_entry_flow import section
@@ -1201,8 +1205,9 @@ class ArRemoteComposer(OptionsFlow):
 
     # ------------------------------------------------------- step sequences
 
-    def _steps_fields(self, steps: list[dict]) -> dict:
-        """STEP_COUNT steps: devices · do · level · then wait — one box (section) each."""
+    def _steps_fields(self, steps: list[dict], end: bool = False) -> dict:
+        """STEP_COUNT steps: devices · do · level · then wait — one box (section) each.
+        end: the off steps, which also get "run at Room Off" / "run when switching"."""
         fields: dict = {}
         for i in range(STEP_COUNT):
             st = steps[i] if i < len(steps) else {}
@@ -1214,11 +1219,14 @@ class ArRemoteComposer(OptionsFlow):
                 "wait": (_number(st.get("wait"), 0), NumberSelector(NumberSelectorConfig(
                     min=0, max=3600, step=0.5, mode=NumberSelectorMode.BOX, unit_of_measurement="s"))),
             }
+            if end:
+                inner["on_room_off"] = (end_runs(st, "room_off"), BooleanSelector())
+                inner["on_change"] = (end_runs(st, "change"), BooleanSelector())
             used = bool(st.get("entities")) or _number(st.get("wait"), 0) > 0
             if section is not None:
                 sub = {}
                 for key, (value, selector) in inner.items():
-                    if key in ("do", "wait"):
+                    if key in ("do", "wait", "on_room_off", "on_change"):
                         sub[vol.Required(key, default=value)] = selector
                     else:
                         sub[_opt(key, {key: value})] = selector
@@ -1227,20 +1235,20 @@ class ArRemoteComposer(OptionsFlow):
                 )
             else:  # Home Assistant without form sections: flat fields
                 for key, (value, selector) in inner.items():
-                    name = f"Step {i + 1} — {STEP_LABELS[key]}"
-                    if key in ("do", "wait"):
+                    name = f"Step {i + 1} — {STEP_LABELS.get(key) or END_LABELS[key]}"
+                    if key in ("do", "wait", "on_room_off", "on_change"):
                         fields[vol.Required(name, default=value)] = selector
                     else:
                         fields[_opt(name, {name: value})] = selector
         return fields
 
     @staticmethod
-    def _parse_steps(user_input: dict) -> list[dict]:
+    def _parse_steps(user_input: dict, end: bool = False) -> list[dict]:
         steps: list[dict] = []
         for i in range(STEP_COUNT):
             data = user_input.get(f"step_{i + 1}")
             if not isinstance(data, dict):
-                data = {key: user_input.get(f"Step {i + 1} — {label}") for key, label in STEP_LABELS.items()}
+                data = {key: user_input.get(f"Step {i + 1} — {label}") for key, label in {**STEP_LABELS, **END_LABELS}.items()}
             ents = data.get("entities") or []
             if isinstance(ents, str):
                 ents = [ents]
@@ -1249,12 +1257,16 @@ class ArRemoteComposer(OptionsFlow):
             if not ents and wait <= 0:
                 continue  # empty step
             level = data.get("level")
-            steps.append({
+            step = {
                 "entities": ents,
                 "do": data.get("do") if data.get("do") in DO_OPTIONS else "on",
                 "level": max(1, min(100, int(_number(level, 50)))) if level not in (None, "") else None,
                 "wait": wait,
-            })
+            }
+            if end:
+                for key, when in (("on_room_off", "room_off"), ("on_change", "change")):
+                    step[when] = data[key] if isinstance(data.get(key), bool) else end_runs(step, when)
+            steps.append(step)
         return steps
 
     @staticmethod
@@ -1311,14 +1323,14 @@ class ArRemoteComposer(OptionsFlow):
         if act is None:
             return await self.async_step_init()
         if user_input is not None:
-            act["end_steps"] = self._parse_steps(user_input)
+            act["end_steps"] = self._parse_steps(user_input, end=True)
             adv = user_input.get("advanced") if isinstance(user_input.get("advanced"), dict) else user_input
             act["start_actions"] = list(adv.get("start_actions") or [])
             act["stop_actions"] = list(adv.get("stop_actions") or [])
             act["turn_off_on_end"] = bool(adv.get("turn_off_on_end", True))
             return await self._after("buttons")
         steps = act.get("end_steps") if isinstance(act.get("end_steps"), list) else []
-        fields = self._steps_fields(steps)
+        fields = self._steps_fields(steps, end=True)
         adv = {
             _opt("start_actions", act, []): ActionSelector(ActionSelectorConfig()),
             _opt("stop_actions", act, []): ActionSelector(ActionSelectorConfig()),

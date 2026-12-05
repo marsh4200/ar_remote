@@ -149,3 +149,14 @@ IR_KEYS: dict[str, tuple[str, ...]] = {
     "REWIND": ("rewind",), "FASTFORWARD": ("fast_forward",),
     "PLAY": ("play_pause", "play"), "STOP": ("stop",),
 }
+
+
+def end_runs(st: dict, when: str) -> bool:
+    """Does an off step run at Room Off ("room_off") or when switching to another
+    activity ("change")? Both by default, except a button press, which runs at
+    Room Off only: a TV's Power button would switch it off when only the activity
+    changes."""
+    v = st.get(when)
+    if isinstance(v, bool):
+        return v
+    return when == "room_off" or st.get("do") != "press"

@@ -454,7 +454,7 @@
       },
       "end_steps": {
         "title": "{activity} — step 4 of 5: when it's switched off",
-        "description": "Runs like a script at **Room Off** (or the power key), and when you switch to another activity — top to bottom, each step: **devices → do → then wait**. E.g. dim the downlights to 60 %, press screen up, wait 25 s, run the projector-off automation.\n\nThe source, amp and projector still switch off as set on step 2. Devices you put here are left to these steps (Room Off doesn't switch them off itself). Starting an activity again stops these steps where they are.",
+        "description": "Runs like a script at **Room Off** (or the power key), and when you switch to another activity — top to bottom, each step: **devices → do → then wait**. E.g. dim the downlights to 60 %, press screen up, wait 25 s, run the projector-off automation.\n\nThe source, amp and projector still switch off as set on step 2. Devices you put here are left to these steps (Room Off doesn't switch them off itself). Starting an activity again stops these steps where they are.\n\nEach step has two switches: **Run at Room Off** and **Run when switching to another activity**. Turn off the one you don't want. A **Press** step (e.g. the TV's Power button) starts with Room Off only.",
         "sections": {
           "step_1": {
             "name": "Step 1",
@@ -462,12 +462,16 @@
               "entities": "Devices",
               "do": "Do",
               "level": "Level % (for Dim)",
-              "wait": "Then wait"
+              "wait": "Then wait",
+              "on_room_off": "Run at Room Off",
+              "on_change": "Run when switching to another activity"
             },
             "data_description": {
               "entities": "One or more — lights, switches, TV, plug, button, script, automation …",
               "level": "Only for **Dim to %**: brightness (lights), position (blinds), volume (players).",
-              "wait": "Seconds before the next step."
+              "wait": "Seconds before the next step.",
+              "on_room_off": "Off: this step is skipped at Room Off (and the power key).",
+              "on_change": "Off: this step is skipped when you switch to another activity. A Press step starts with this off, so a TV Power button isn’t pressed when only the activity changes."
             }
           },
           "step_2": {
@@ -476,7 +480,9 @@
               "entities": "Devices",
               "do": "Do",
               "level": "Level % (for Dim)",
-              "wait": "Then wait"
+              "wait": "Then wait",
+              "on_room_off": "Run at Room Off",
+              "on_change": "Run when switching to another activity"
             }
           },
           "step_3": {
@@ -485,7 +491,9 @@
               "entities": "Devices",
               "do": "Do",
               "level": "Level % (for Dim)",
-              "wait": "Then wait"
+              "wait": "Then wait",
+              "on_room_off": "Run at Room Off",
+              "on_change": "Run when switching to another activity"
             }
           },
           "step_4": {
@@ -494,7 +502,9 @@
               "entities": "Devices",
               "do": "Do",
               "level": "Level % (for Dim)",
-              "wait": "Then wait"
+              "wait": "Then wait",
+              "on_room_off": "Run at Room Off",
+              "on_change": "Run when switching to another activity"
             }
           },
           "step_5": {
@@ -503,7 +513,9 @@
               "entities": "Devices",
               "do": "Do",
               "level": "Level % (for Dim)",
-              "wait": "Then wait"
+              "wait": "Then wait",
+              "on_room_off": "Run at Room Off",
+              "on_change": "Run when switching to another activity"
             }
           },
           "step_6": {
@@ -512,7 +524,9 @@
               "entities": "Devices",
               "do": "Do",
               "level": "Level % (for Dim)",
-              "wait": "Then wait"
+              "wait": "Then wait",
+              "on_room_off": "Run at Room Off",
+              "on_change": "Run when switching to another activity"
             }
           },
           "step_7": {
@@ -521,7 +535,9 @@
               "entities": "Devices",
               "do": "Do",
               "level": "Level % (for Dim)",
-              "wait": "Then wait"
+              "wait": "Then wait",
+              "on_room_off": "Run at Room Off",
+              "on_change": "Run when switching to another activity"
             }
           },
           "step_8": {
@@ -530,7 +546,9 @@
               "entities": "Devices",
               "do": "Do",
               "level": "Level % (for Dim)",
-              "wait": "Then wait"
+              "wait": "Then wait",
+              "on_room_off": "Run at Room Off",
+              "on_change": "Run when switching to another activity"
             }
           },
           "advanced": {

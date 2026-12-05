@@ -41,6 +41,7 @@ from .const import (
     PRESS_DOMAINS,
     SIGNAL_UPDATE,
     TRANSPORT_SERVICES,
+    end_runs,
 )
 from .project import compact_state, compile_project, room_off_plan, tracked_entities
 
@@ -626,8 +627,13 @@ class ArRemoteRuntime:
                 task.cancel()
 
     @callback
-    def _start_sequence(self, room_id: str, act: dict, key: str, skip: set[str] | None = None) -> None:
+    def _start_sequence(
+        self, room_id: str, act: dict, key: str, skip: set[str] | None = None, when: str | None = None,
+    ) -> None:
         steps = self._steps(act, key)
+        if when:
+            # Off steps: only those switched on for Room Off / for switching activity.
+            steps = [st for st in steps if end_runs(st, when)]
         if skip:
             # Switching to another activity: leave alone what the new one uses.
             steps = [
@@ -825,7 +831,7 @@ class ArRemoteRuntime:
 
     async def _end_activity(
         self, room_id: str, act: dict, keep: set[str], report: dict | None = None,
-        seq_skip: set[str] | None = None,
+        seq_skip: set[str] | None = None, when: str = "room_off",
     ) -> set[str]:
         """Stop the start sequence, run the stop sequence, switch off what it used."""
         start = await self._script(room_id, act, "start_actions")
@@ -834,15 +840,16 @@ class ArRemoteRuntime:
         self._run(await self._script(room_id, act, "stop_actions"))
         # The "when it's switched off" steps run in the background and look after
         # their own devices, so those aren't switched off here.
-        self._start_sequence(room_id, act, "end_steps", skip=seq_skip or set())
+        self._start_sequence(room_id, act, "end_steps", skip=seq_skip or set(), when=when)
         keep = keep | self._end_step_entities(act)
         if act.get("turn_off_on_end", True):
             off = await self._activity_entities(room_id, act) - keep
         else:
             off = (self._core_entities(act) | self._pulse_entities(act)) - keep
         await self._power_off(room_id, off, report)
-        if report is not None and self._steps(act, "end_steps"):
-            report["off_steps"] = f"{len(self._steps(act, 'end_steps'))} step(s) running"
+        n = len([st for st in self._steps(act, "end_steps") if end_runs(st, when)])
+        if report is not None and n:
+            report["off_steps"] = f"{n} step(s) running"
         return off
 
     def _lock(self, room_id: str) -> asyncio.Lock:
@@ -896,7 +903,7 @@ class ArRemoteRuntime:
         self._cancel_inputs(room_id)
         self._cancel_sequences(room_id)  # an earlier start / off script stops here
         if old and old["id"] != new["id"]:
-            await self._end_activity(room_id, old, uses, seq_skip=uses)
+            await self._end_activity(room_id, old, uses, seq_skip=uses, when="change")
         # The "when it starts" steps: from the first second, alongside the devices.
         self._start_sequence(room_id, new, "start_steps")
 
