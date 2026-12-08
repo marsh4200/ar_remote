@@ -999,16 +999,25 @@ class ArRemoteRuntime:
         return out
 
     def _skip_press(self, act: dict, dev: dict) -> bool:
-        """An Also-turn-on button with a "skip if already on" sensor that reads on:
-        don't press it (an IR power key would toggle the TV off). A sensor that's
-        off, missing, unavailable or unknown never stops the press."""
-        sensor = act.get("devices_skip_if_on") or dev.get("skip_if_on")
-        if not sensor or dev["entity"].split(".", 1)[0] not in PRESS_DOMAINS:
+        """An Also-turn-on button with "check sensor first": don't press it while
+        the sensor is on (or off, if the toggle says so). A sensor that's
+        missing, unavailable or unknown never stops the press."""
+        if dev["entity"].split(".", 1)[0] not in ("button", "input_button"):
             return False
-        if not self._is_on(sensor):
+        if "skip_sensor" in dev:
+            sensor, when = dev.get("skip_sensor"), dev.get("skip_when", "on")
+        else:  # 3.0.0 / 3.0.1 settings
+            sensor, when = dev.get("skip_if_on") or act.get("devices_skip_if_on"), "on"
+        if not sensor:
             return False
-        _LOGGER.debug("AR Remote: %s not pressed, %s is already on", dev["entity"], sensor)
-        return True
+        state = self.hass.states.get(sensor)
+        if state is None or state.state in ("unavailable", "unknown"):
+            return False
+        is_on = state.state not in ASLEEP
+        skip = is_on if when != "off" else not is_on
+        if skip:
+            _LOGGER.debug("AR Remote: %s not pressed, %s is %s", dev["entity"], sensor, state.state)
+        return skip
 
     @staticmethod
     def _not_powered(act: dict) -> set[str]:

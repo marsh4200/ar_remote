@@ -147,6 +147,9 @@ OFF_PICK_DOMAINS = [
 ]
 
 
+# Real buttons (not scripts / switches): these get "check sensor first".
+BUTTON_DOMAINS = ["button", "input_button"]
+
 # What can switch a device off: an IR/RF "off" button, a script, or a plug / relay.
 OFF_COMMAND_DOMAINS = [
     "button", "input_button", "script", "scene", "switch", "light", "remote",
@@ -270,6 +273,8 @@ class ArRemoteComposer(OptionsFlow):
         self._device_keys: dict[str, str] = {}
         self._timer_keys: dict[str, tuple[str, str]] = {}
         self._off_keys: dict[str, str] = {}
+        # Also-turn-on buttons: form field -> (button, "sensor" | "when")
+        self._skip_keys: dict[str, tuple[str, str]] = {}
         self._ir_device: str | None = None
         self._name_keys: dict[str, str] = {}
         # Editing from the activity's overview page: each page goes back to it.
@@ -764,14 +769,42 @@ class ArRemoteComposer(OptionsFlow):
                 _opt("devices", {"devices": [d["entity"] for d in _devices(act)]}, []): _ent(
                     DEVICE_DOMAINS + PRESS_DOMAINS, multiple=True
                 ),
-                _opt("devices_skip_if_on", {"devices_skip_if_on": act.get("devices_skip_if_on") or next(
-                    (d["skip_if_on"] for d in _devices(act) if d.get("skip_if_on")), None
-                )}): _any(),
+                **self._button_skip_fields(act),
                 _opt("now_playing", act): _ent("media_player"),
                 _opt("power_on", act): _ent(ACTION_DOMAINS),
             }
         )
         return vol.Schema(fields)
+
+    def _button_skip_fields(self, act: dict) -> dict:
+        """Under Also turn on, for each button picked: a sensor to check first
+        and a toggle for which state of it stops the press."""
+        self._skip_keys = {}
+        fields: dict = {}
+        legacy = act.get("devices_skip_if_on")  # 3.0.1: one sensor for all
+        for dev in _devices(act):
+            eid = dev["entity"]
+            if eid.split(".", 1)[0] not in BUTTON_DOMAINS:
+                continue
+            name = self._name_of(eid)
+            if any(k.startswith(f"{name} — ") for k in self._skip_keys):
+                name = f"{name} ({eid})"
+            sensor_key = f"{name} — check sensor first (optional)"
+            when_key = f"{name} — don't press if the sensor is on (switch off: if it's off)"
+            sensor = dev["skip_sensor"] if "skip_sensor" in dev else (dev.get("skip_if_on") or legacy)
+            fields[_opt(sensor_key, {sensor_key: sensor})] = _any()
+            fields[vol.Required(when_key, default=dev.get("skip_when", "on") != "off")] = BooleanSelector()
+            self._skip_keys[sensor_key] = (eid, "sensor")
+            self._skip_keys[when_key] = (eid, "when")
+        return fields
+
+    def _new_buttons(self, act: dict) -> bool:
+        """A button was just picked whose sensor boxes haven't been shown yet."""
+        shown = {eid for eid, _ in self._skip_keys.values()}
+        return any(
+            d["entity"].split(".", 1)[0] in BUTTON_DOMAINS and d["entity"] not in shown
+            for d in _devices(act)
+        )
 
     def _apply_activity(self, act: dict, data: dict) -> None:
         act["name"] = data["name"].strip()
@@ -790,10 +823,6 @@ class ArRemoteComposer(OptionsFlow):
             act["ir_device"] = device if device in self.ir_library else None
         act["source_power"] = data.get("source_power", True) is not False
         act["volume_power"] = data.get("volume_power", True) is not False
-        sensor = data.get("devices_skip_if_on")
-        if isinstance(sensor, list):
-            sensor = sensor[0] if sensor else None
-        act["devices_skip_if_on"] = sensor.strip() if isinstance(sensor, str) and "." in sensor else None
         for key in ("source", "volume", "dpad", "power_on", "now_playing"):
             value = data.get(key)
             act[key] = value.strip() if isinstance(value, str) and value.strip() else None
@@ -806,7 +835,23 @@ class ArRemoteComposer(OptionsFlow):
             if eid and eid not in skip and all(d["entity"] != eid for d in devices):
                 prev = chosen.get(eid) or {}
                 devices.append({"entity": eid, "source": prev.get("source"), "off": prev.get("off")})
+                for key in ("skip_sensor", "skip_when", "skip_if_on"):
+                    if key in prev:
+                        devices[-1][key] = prev[key]
         act["devices"] = devices
+        by_eid = {d["entity"]: d for d in devices}
+        for key, (eid, what) in self._skip_keys.items():
+            dev = by_eid.get(eid)
+            if dev is None:
+                continue
+            if what == "sensor":
+                value = data.get(key)
+                if isinstance(value, list):
+                    value = value[0] if value else None
+                dev["skip_sensor"] = value.strip() if isinstance(value, str) and "." in value and value.strip() != eid else None
+                dev.pop("skip_if_on", None)
+            else:
+                dev["skip_when"] = "on" if data.get(key, True) is not False else "off"
         act.setdefault("slots", {})
 
     async def _take_upload(self, user_input: dict, stem: str) -> None:
@@ -827,7 +872,10 @@ class ArRemoteComposer(OptionsFlow):
             self._apply_activity(act, user_input)
             acts.append(act)
             self._room_id, self._act_id = room["id"], act["id"]
+            if self._new_buttons(act):
+                return self._show_edit_activity(act)
             return await self.async_step_sources()
+        self._skip_keys = {}
         return self.async_show_form(
             step_id="add_activity", data_schema=self._activity_schema({}, with_room=True)
         )
@@ -876,7 +924,12 @@ class ArRemoteComposer(OptionsFlow):
         if user_input is not None:
             await self._take_upload(user_input, f"{self._room_id}_{act['id']}")
             self._apply_activity(act, user_input)
+            if self._new_buttons(act):
+                return self._show_edit_activity(act)
             return await self._after("sources")
+        return self._show_edit_activity(act)
+
+    def _show_edit_activity(self, act: dict) -> ConfigFlowResult:
         return self.async_show_form(
             step_id="edit_activity",
             data_schema=self._activity_schema(act, with_room=False),
@@ -937,11 +990,13 @@ class ArRemoteComposer(OptionsFlow):
             on.append(f"• **{self._name_of(act['volume'])}** — volume keys{off}")
         for dev in _devices(act):
             off = f" · off with {self._name_of(dev['off'])}" if dev.get("off") else ""
+            sensor = dev.get("skip_sensor") if "skip_sensor" in dev else (
+                dev.get("skip_if_on") or act.get("devices_skip_if_on")
+            )
+            if sensor and dev["entity"].split(".", 1)[0] in BUTTON_DOMAINS:
+                when = "off" if dev.get("skip_when") == "off" else "on"
+                off += f" · not pressed if {self._name_of(sensor)} is {when}"
             on.append(f"• **{self._name_of(dev['entity'])}**{off}")
-        if act.get("devices_skip_if_on") and any(
-            d["entity"].split(".", 1)[0] in PRESS_DOMAINS for d in _devices(act)
-        ):
-            on.append(f"• buttons skipped if **{self._name_of(act['devices_skip_if_on'])}** is already on")
         if act.get("power_on"):
             on.append(f"• runs {self._name_of(act['power_on'])}")
 
