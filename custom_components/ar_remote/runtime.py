@@ -924,11 +924,12 @@ class ArRemoteRuntime:
         # 3. Source, amp and every "Also turn on" device.
         targets = self._input_targets(new)
         was_on = {eid: self._is_on(eid) for eid in targets}
+        not_powered = self._not_powered(new)
         for eid in (new.get("volume"), new.get("source")):
-            if eid:
+            if eid and eid not in not_powered:
                 await self._call("media_player", "turn_on", self._power_entity(eid, MP_TURN_ON) or eid)
         for dev in self._devices(new):
-            if self._skip_press(dev):
+            if self._skip_press(new, dev):
                 continue
             await self._turn_on(dev["entity"])
         await self.run_action(new.get("power_on"))
@@ -964,7 +965,8 @@ class ArRemoteRuntime:
 
         targets = self._input_targets(new)
         was_on = {eid: self._is_on(eid) for eid in targets}
-        skip = {d["entity"] for d in self._devices(new) if self._skip_press(d)}
+        skip = {d["entity"] for d in self._devices(new) if self._skip_press(new, d)}
+        skip |= self._not_powered(new)
         for eid in (new.get("volume"), new.get("source"), *(d["entity"] for d in self._devices(new))):
             if not eid or eid in skip:
                 continue
@@ -996,17 +998,32 @@ class ArRemoteRuntime:
                 out[dev["entity"]] = dev["source"]
         return out
 
-    def _skip_press(self, dev: dict) -> bool:
+    def _skip_press(self, act: dict, dev: dict) -> bool:
         """An Also-turn-on button with a "skip if already on" sensor that reads on:
         don't press it (an IR power key would toggle the TV off). A sensor that's
         off, missing, unavailable or unknown never stops the press."""
-        sensor = dev.get("skip_if_on")
+        sensor = act.get("devices_skip_if_on") or dev.get("skip_if_on")
         if not sensor or dev["entity"].split(".", 1)[0] not in PRESS_DOMAINS:
             return False
         if not self._is_on(sensor):
             return False
         _LOGGER.debug("AR Remote: %s not pressed, %s is already on", dev["entity"], sensor)
         return True
+
+    @staticmethod
+    def _not_powered(act: dict) -> set[str]:
+        """Source / volume device the installer set not to switch on at start."""
+        out: set[str] = set()
+        if act.get("source") and act.get("source_power", True) is False:
+            out.add(act["source"])
+        if act.get("volume") and act.get("volume_power", True) is False:
+            out.add(act["volume"])
+        # The same player as source and volume: switched on if either says so.
+        if act.get("source") == act.get("volume") and (
+            act.get("source_power", True) is not False or act.get("volume_power", True) is not False
+        ):
+            out.discard(act.get("source"))
+        return out
 
     def _is_on(self, entity_id: str) -> bool:
         state = self.hass.states.get(entity_id)
@@ -1023,14 +1040,17 @@ class ArRemoteRuntime:
         try:
             if delay > 0:
                 await asyncio.sleep(delay)
+            idle = {e for e in self._not_powered(act) if not self._is_on(e)}
             for eid, wanted in self._input_targets(act).items():
+                if eid in idle:
+                    continue  # not switched on by this activity and still off
                 state = self.hass.states.get(eid)
                 current = state.attributes.get("source") if state is not None else None
                 if current is not None and str(current) == wanted:
                     continue  # already on it: leave it alone
                 await self._select_source(eid, wanted)
             start_volume = act.get("start_volume")
-            if act.get("volume") and start_volume is not None:
+            if act.get("volume") and act["volume"] not in idle and start_volume is not None:
                 level = seconds(start_volume, -1)
                 if 0 <= level <= 100:
                     await self._call(
@@ -1039,7 +1059,7 @@ class ArRemoteRuntime:
             # Sound mode (Stereo, Dolby Surround …) a few seconds after the input
             # change: most amps ignore it while they are still switching input.
             mode = act.get("sound_mode")
-            if act.get("volume") and mode:
+            if act.get("volume") and act["volume"] not in idle and mode:
                 await asyncio.sleep(seconds(act.get("sound_mode_delay"), DEFAULT_SOUND_MODE_DELAY))
                 await self._select_sound_mode(act["volume"], str(mode))
         except asyncio.CancelledError:

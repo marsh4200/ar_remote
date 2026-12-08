@@ -193,10 +193,13 @@
           "logo_upload": "Upload a logo",
           "logo": "…or an image address",
           "source": "Source (media player)",
+          "source_power": "Switch on the source when the activity starts",
           "volume": "Volume device (amp / soundbar / TV)",
+          "volume_power": "Switch on the volume device when the activity starts",
           "dpad": "Navigation remote (D-pad, OK, back)",
           "command_set": "Navigation command set",
           "devices": "Also turn on (projector, amp, screen … or a button that turns one on)",
+          "devices_skip_if_on": "Skip if already on — sensor (optional)",
           "power_on": "Extra action when the activity starts (optional)",
           "now_playing": "Show what's playing from (optional)",
           "ir_device": "IR device (sent by the remote's own IR)",
@@ -214,7 +217,10 @@
           "now_playing": "The title and picture on the remote's Watch screen come from the source. Android TV Remote only reports the app, not the title — pick the TV's **Google Cast** entity here (or Plex, Kodi, Spotify) and the remote shows its title and picture instead. Leave empty to use the source.",
           "ir_device": "Its up / down / OK / back / volume / play codes go out of the remote's IR blaster. Keys without a code still use the navigation remote above.",
           "switch_mode": "E.g. Netflix → Apple TV while watching. **Sources only**: missing devices power on and inputs change; the lights and scene stay as they are. Pressing an activity that's already playing never re-runs anything.",
-          "icon": "Shown on the Watch / Listen picker when the activity has no logo of its own (e.g. a realistic Blu-ray player or satellite dish). An uploaded or typed logo wins."
+          "icon": "Shown on the Watch / Listen picker when the activity has no logo of its own (e.g. a realistic Blu-ray player or satellite dish). An uploaded or typed logo wins.",
+          "source_power": "Off: the activity doesn't power the source on. It's still the source: the D-pad, OK and play keys control it.",
+          "volume_power": "Off: the activity doesn't power the amp / soundbar on. The volume keys still control it.",
+          "devices_skip_if_on": "For an IR button / script under **Also turn on** (TV power). If this sensor is on when the activity starts, those buttons aren't pressed, so the device isn't toggled off. Other devices in the list still switch on. Leave empty to always press."
         }
       },
       "edit_activity": {
@@ -225,10 +231,13 @@
           "logo_upload": "Upload a logo",
           "logo": "…or an image address",
           "source": "Source (media player)",
+          "source_power": "Switch on the source when the activity starts",
           "volume": "Volume device (amp / soundbar / TV)",
+          "volume_power": "Switch on the volume device when the activity starts",
           "dpad": "Navigation remote (D-pad, OK, back)",
           "command_set": "Navigation command set",
           "devices": "Also turn on (projector, amp, screen … or a button that turns one on)",
+          "devices_skip_if_on": "Skip if already on — sensor (optional)",
           "power_on": "Extra action when the activity starts (optional)",
           "now_playing": "Show what's playing from (optional)",
           "ir_device": "IR device (sent by the remote's own IR)",
@@ -242,7 +251,10 @@
           "now_playing": "The title and picture on the remote's Watch screen come from the source. Android TV Remote only reports the app, not the title — pick the TV's **Google Cast** entity here (or Plex, Kodi, Spotify) and the remote shows its title and picture instead. Leave empty to use the source.",
           "ir_device": "Its up / down / OK / back / volume / play codes go out of the remote's IR blaster. Keys without a code still use the navigation remote above.",
           "switch_mode": "E.g. Netflix → Apple TV while watching. **Sources only**: missing devices power on and inputs change; the lights and scene stay as they are. Pressing an activity that's already playing never re-runs anything.",
-          "icon": "Shown on the Watch / Listen picker when the activity has no logo of its own (e.g. a realistic Blu-ray player or satellite dish). An uploaded or typed logo wins."
+          "icon": "Shown on the Watch / Listen picker when the activity has no logo of its own (e.g. a realistic Blu-ray player or satellite dish). An uploaded or typed logo wins.",
+          "source_power": "Off: the activity doesn't power the source on. It's still the source: the D-pad, OK and play keys control it.",
+          "volume_power": "Off: the activity doesn't power the amp / soundbar on. The volume keys still control it.",
+          "devices_skip_if_on": "For an IR button / script under **Also turn on** (TV power). If this sensor is on when the activity starts, those buttons aren't pressed, so the device isn't toggled off. Other devices in the list still switch on. Leave empty to always press."
         },
         "description": "**Activity step 1 of 5: the devices.**\n\n• **Source**: what you watch or listen to (Apple TV, DStv, Spotify). The D-pad, OK and play keys control it.\n• **Volume device**: what the volume keys control (the amp / soundbar / TV).\n• **Also turn on**: everything else that must come on — projector, screen, subwoofer. Network devices, plugs / relays, or an IR / RF **button** that switches one on.\n\nNext page: which input each one goes to, and how button-controlled devices are switched off."
       },
@@ -280,7 +292,7 @@
       },
       "sources": {
         "title": "{activity} — step 2 of 5: inputs, volume and power off",
-        "description": "**What happens when the activity starts:** every device switches on → the remote waits (the **wait** below) so they can wake up → then each device is sent to its input and the volume is set → then, after its own short wait, the amp's **sound mode** (Stereo, Dolby Surround …). A device already on the right input is left alone. Leave a field empty to leave that device as it is.\n\n**Source:** {source}\n**Volume device:** {volume}\n**Also turned on:** {devices}\n\n**Input missing** (e.g. Game)? A receiver often has several entities (Denon AVR, HEOS, Zone 2) — the inputs of all of them are listed, and the right one is used. Still missing? Type it exactly as Home Assistant shows it and press Enter.\n\n**Turn off with:** for anything switched on by a button (IR projector, screen), pick its **off** button / script. Room Off uses it instead of the on-button. Leave empty for network devices and plugs — they switch off by themselves.\n\n**Skip if already on:** for a button that turns a device on (IR TV power), pick a sensor that shows it's on. If that sensor is on when the activity starts, the button isn't pressed, so the device isn't toggled off. Leave empty to always press it.",
+        "description": "**What happens when the activity starts:** every device switches on → the remote waits (the **wait** below) so they can wake up → then each device is sent to its input and the volume is set → then, after its own short wait, the amp's **sound mode** (Stereo, Dolby Surround …). A device already on the right input is left alone. Leave a field empty to leave that device as it is.\n\n**Source:** {source}\n**Volume device:** {volume}\n**Also turned on:** {devices}\n\n**Input missing** (e.g. Game)? A receiver often has several entities (Denon AVR, HEOS, Zone 2) — the inputs of all of them are listed, and the right one is used. Still missing? Type it exactly as Home Assistant shows it and press Enter.\n\n**Turn off with:** for anything switched on by a button (IR projector, screen), pick its **off** button / script. Room Off uses it instead of the on-button. Leave empty for network devices and plugs — they switch off by themselves.",
         "data": {
           "source_input": "Source — app or input to open (empty = leave it)",
           "input": "Volume device — input to switch to (empty = stays on whatever it's on)",

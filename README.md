@@ -42,8 +42,8 @@ instead when the app isn't running.)
 | Step | What you set |
 | --- | --- |
 | **Add a room** | lights and switches (relays), lighting scenes, climate, shades, favourites, temperature sensor · **Room Off** in four boxes: *Turns off* · *Your choice* (asked on the remote's Room Off sheet) · *Stays on for a bit* (own minutes per device) · *Never touched* |
-| **Add an activity** | Watch or Listen · logo · source media player (+ input or app) · volume device (+ input) · navigation remote + command set · **Also turn on**: any number of extra devices (projector, amp, screen, power switches) · optional start action |
-| **Inputs** | dropdowns of the inputs the source, the amp and each extra media player actually report — leave one empty and that device just switches on · **Skip if already on**: for an IR / button device, pick a sensor; if it's on when the activity starts, the button isn't pressed |
+| **Add an activity** | Watch or Listen · logo · source media player (+ input or app) · volume device (+ input) · a switch under each to not power it on at start · navigation remote + command set · **Also turn on**: any number of extra devices (projector, amp, screen, power switches), with an optional **skip if already on** sensor for IR buttons · optional start action |
+| **Inputs** | dropdowns of the inputs the source, the amp and each extra media player actually report — leave one empty and that device just switches on |
 | **What else it does** | **Turn off when it starts** (each device: now or after N s) · **Turn on for a few seconds, then off** (each device its own time) · HA action editor for start and end: other devices + sources, lights (dim/colour), switches, delays between steps |
 | **Buttons** | 3 on-screen custom buttons and the red/green/blue/yellow keys — label + script/scene/button |
 | **Copy an activity** | duplicates an activity (devices, inputs, steps, buttons) — set up Netflix once, copy it to Prime and change the name, logo and app |
