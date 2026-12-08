@@ -270,6 +270,7 @@ class ArRemoteComposer(OptionsFlow):
         self._device_keys: dict[str, str] = {}
         self._timer_keys: dict[str, tuple[str, str]] = {}
         self._off_keys: dict[str, str] = {}
+        self._skip_keys: dict[str, str] = {}
         self._ir_device: str | None = None
         self._name_keys: dict[str, str] = {}
         # Editing from the activity's overview page: each page goes back to it.
@@ -794,7 +795,10 @@ class ArRemoteComposer(OptionsFlow):
         for eid in data.get("devices") or []:
             if eid and eid not in skip and all(d["entity"] != eid for d in devices):
                 prev = chosen.get(eid) or {}
-                devices.append({"entity": eid, "source": prev.get("source"), "off": prev.get("off")})
+                devices.append({
+                    "entity": eid, "source": prev.get("source"), "off": prev.get("off"),
+                    "skip_if_on": prev.get("skip_if_on"),
+                })
         act["devices"] = devices
         act.setdefault("slots", {})
 
@@ -924,6 +928,8 @@ class ArRemoteComposer(OptionsFlow):
             on.append(f"• **{self._name_of(act['volume'])}** — volume keys")
         for dev in _devices(act):
             off = f" · off with {self._name_of(dev['off'])}" if dev.get("off") else ""
+            if dev.get("skip_if_on") and dev["entity"].split(".", 1)[0] in PRESS_DOMAINS:
+                off += f" · skipped if {self._name_of(dev['skip_if_on'])} is on"
             on.append(f"• **{self._name_of(dev['entity'])}**{off}")
         if act.get("power_on"):
             on.append(f"• runs {self._name_of(act['power_on'])}")
@@ -1130,6 +1136,20 @@ class ArRemoteComposer(OptionsFlow):
             keys[key] = eid
         return keys
 
+    def _device_skip_keys(self, act: dict) -> dict[str, str]:
+        """Form field name -> button, one 'skip if already on' sensor per
+        Also-turn-on button / script (an IR "on" press could toggle it off)."""
+        keys: dict[str, str] = {}
+        for dev in _devices(act):
+            eid = dev["entity"]
+            if eid.split(".", 1)[0] not in PRESS_DOMAINS:
+                continue
+            key = f"{self._name_of(eid)} — skip if already on (sensor, optional)"
+            if key in keys:
+                key = f"{self._name_of(eid)} ({eid}) — skip if already on (sensor, optional)"
+            keys[key] = eid
+        return keys
+
     async def async_step_sources(self, user_input: dict | None = None) -> ConfigFlowResult:
         """Step 2: inputs, volume, the wake-up wait, and how each device is switched off."""
         act = self._activity(self._room_id, self._act_id)
@@ -1156,6 +1176,13 @@ class ArRemoteComposer(OptionsFlow):
                 if isinstance(value, list):  # some HA versions hand back a list
                     value = value[0] if value else None
                 devices[eid]["off"] = value.strip() if isinstance(value, str) and "." in value and value.strip() != eid else None
+            for key, eid in self._skip_keys.items():
+                value = user_input.get(key)
+                if isinstance(value, list):
+                    value = value[0] if value else None
+                devices[eid]["skip_if_on"] = (
+                    value.strip() if isinstance(value, str) and "." in value and value.strip() != eid else None
+                )
             return await self._after("start_steps")
 
         fields: dict = {}
@@ -1191,8 +1218,13 @@ class ArRemoteComposer(OptionsFlow):
                 NumberSelectorConfig(min=0, max=60, step=0.5, mode=NumberSelectorMode.BOX, unit_of_measurement="s")
             )
         self._off_keys = self._device_off_keys(act)
+        self._skip_keys = self._device_skip_keys(act)
         for key, eid in self._off_keys.items():
             fields[_opt(key, {key: devices[eid].get("off")})] = _any()
+            # Right under its "turn off with": the sensor that says it's already on.
+            for skey, seid in self._skip_keys.items():
+                if seid == eid:
+                    fields[_opt(skey, {skey: devices[eid].get("skip_if_on")})] = _any()
         if not fields:
             return await self._after("start_steps")
         return self.async_show_form(

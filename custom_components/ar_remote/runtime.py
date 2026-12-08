@@ -928,6 +928,8 @@ class ArRemoteRuntime:
             if eid:
                 await self._call("media_player", "turn_on", self._power_entity(eid, MP_TURN_ON) or eid)
         for dev in self._devices(new):
+            if self._skip_press(dev):
+                continue
             await self._turn_on(dev["entity"])
         await self.run_action(new.get("power_on"))
         self._run(await self._script(room_id, new, "start_actions"))
@@ -962,8 +964,9 @@ class ArRemoteRuntime:
 
         targets = self._input_targets(new)
         was_on = {eid: self._is_on(eid) for eid in targets}
+        skip = {d["entity"] for d in self._devices(new) if self._skip_press(d)}
         for eid in (new.get("volume"), new.get("source"), *(d["entity"] for d in self._devices(new))):
-            if not eid:
+            if not eid or eid in skip:
                 continue
             if eid in old_core:
                 # Shared with the old activity, so already on. An IR "on" button
@@ -992,6 +995,18 @@ class ArRemoteRuntime:
             if dev.get("source") and dev["entity"].startswith("media_player."):
                 out[dev["entity"]] = dev["source"]
         return out
+
+    def _skip_press(self, dev: dict) -> bool:
+        """An Also-turn-on button with a "skip if already on" sensor that reads on:
+        don't press it (an IR power key would toggle the TV off). A sensor that's
+        off, missing, unavailable or unknown never stops the press."""
+        sensor = dev.get("skip_if_on")
+        if not sensor or dev["entity"].split(".", 1)[0] not in PRESS_DOMAINS:
+            return False
+        if not self._is_on(sensor):
+            return False
+        _LOGGER.debug("AR Remote: %s not pressed, %s is already on", dev["entity"], sensor)
+        return True
 
     def _is_on(self, entity_id: str) -> bool:
         state = self.hass.states.get(entity_id)
