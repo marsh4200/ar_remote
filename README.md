@@ -1,280 +1,368 @@
-# AR Remote
+![AR Remote: one remote for the whole room, programmed in Home Assistant](docs/images/hero.webp)
 
-Turns the Astrion HA100 touch remote into a Control4 Halo Touch–style handheld,
-programmed entirely from Home Assistant.
+<div align="center">
 
-- **The app** (`android/`) — a launcher APK for the remote. Pick a room, pick an
-  activity, and the hard buttons instantly retarget: D-pad and OK go to the Apple
-  TV, volume goes to the amp, colour keys run whatever you assigned. Lights,
-  comfort, shades and favourites are one tap away.
-- **The integration** (`custom_components/ar_remote`) — the "Composer". Build
-  rooms, activities and button assignments in the HA UI, press **Program remote**,
-  and it pushes everything to the remote. It also pushes app updates to it.
+[![Release](https://img.shields.io/github/v/release/marsh4200/ar_remote?style=flat-square&label=release&color=F2A541)](https://github.com/marsh4200/ar_remote/releases/latest)
+[![Build](https://img.shields.io/github/actions/workflow/status/marsh4200/ar_remote/build.yml?branch=main&style=flat-square&label=build)](https://github.com/marsh4200/ar_remote/actions/workflows/build.yml)
+[![HACS custom repository](https://img.shields.io/badge/HACS-custom-18B4F0?style=flat-square)](https://hacs.xyz)
+[![Home Assistant 2024.11 or newer](https://img.shields.io/badge/Home%20Assistant-2024.11%2B-18B4F0?style=flat-square)](https://www.home-assistant.io)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-9AA3AF?style=flat-square)](https://github.com/marsh4200/ar_remote/blob/main/LICENSE)
+
+</div>
+
+AR Remote turns the Astrion HA100 touch remote into a room controller in the style of a Control4 Halo Touch.
+Pick a room, pick what you want to watch, and the hard buttons follow: the D-pad drives the streamer, the
+volume keys drive the amp, and the coloured keys run whatever you gave them.
+
+It has two parts. An **Android app** replaces the remote's home screen, and a **Home Assistant integration**
+is where you build the rooms and activities. You never edit YAML or program the remote by hand.
+
+[Install](#install) · [First room](#set-up-your-first-room) · [Activities](#activities) · [Room Off](#room-off) · [Keys](#what-the-keys-do) · [Looks](#looks-and-icons) · [Infrared](#infrared) · [Automations](#entities-services-and-automations) · [Troubleshooting](#troubleshooting)
+
+![Four screens of the app: the room page, the Watch picker, the lights and the Room Off sheet](docs/images/screens.webp)
+
+<sub>The pictures on this page are illustrations, drawn from the app's own layout, colours and icons.</sub>
+
+## What you get
+
+- **Activities that start the whole room.** One press switches on the devices, waits for them to wake up, then sets inputs, volume and sound mode.
+- **Hard keys that change with the activity.** Ready-made command sets cover Apple TV, Android TV, Roku, Samsung, LG webOS and learned IR remotes.
+- **Room Off, your way.** Each device turns off, asks first, stays on for a few minutes, or is never touched.
+- **Lights, aircon, blinds and favourites** on the same remote, with sliders you can drag.
+- **Its own infrared.** Keys can send IR codes straight from the remote, with no hub in between.
+- **Updates over Wi-Fi.** After the first USB install, one button in Home Assistant updates the app.
+- **Every key press in Home Assistant**, so any button can also trigger an automation.
+
+## How it works
+
+![The remote sends key presses to Home Assistant, which controls the devices and sends rooms and live state back. Infrared goes straight from the remote to the device.](docs/images/how-it-works.webp)
+
+The app draws the screens and reports key presses. The integration holds all the logic, so changing what a
+button does never means touching the remote. The messages between them are described in the protocol document:
+
+[Read the device protocol](docs/PROTOCOL.md)
 
 ## Install
 
-1. **HACS** → Integrations → ⋮ → Custom repositories → `marsh4200/ar_remote`
-   (category *Integration*). Install **AR Remote**, restart Home Assistant.
-2. **First install of the app — over USB, once.** On the remote turn on USB
-   debugging, plug it into a PC and run `tools/install-usb.bat` (Windows) or
-   `tools/install-usb.sh` (Mac/Linux). Accept *Allow USB debugging* on the
-   remote. The script fetches adb if you don't have it, installs the latest
-   release, makes AR Remote the home screen, grants it permission to install its
-   own updates, and prints the remote's IP.
-3. **Settings → Devices & services → Add integration → AR Remote**, enter that IP.
-   The remote links within a few seconds.
-4. **Configure** the integration to open the Composer.
+**You need:** an Astrion HA100, Home Assistant 2024.11 or newer with [HACS](https://hacs.xyz), and a computer with a USB cable for the first install.
 
-### Updates — no ADB, no cable
+### 1. Add the integration
 
-Press **Install / update app** in HA. The app downloads the new release itself
-and installs it without anyone touching the remote: `tools/install-usb` makes
-AR Remote the remote's *device owner*, the only kind of app Android lets install
-silently. A remote set up before version 2.10.2 still shows Android's install
-dialog (tap **Install**) until you run `tools/install-usb` on it once more over USB.
-To uninstall the app later, run `tools/restore-apps` first: it gives device
-ownership up again. (If the
-remote ever does have network ADB on, the same button installs over ADB
-instead when the app isn't running.)
+[![Open this repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=marsh4200&repository=ar_remote&category=integration)
 
-## Composer
+Download **AR Remote** and restart Home Assistant. If the button doesn't work, open HACS → ⋮ → **Custom
+repositories** and add `marsh4200/ar_remote` as an *Integration*.
 
-| Step | What you set |
+### 2. Put the app on the remote, once, over USB
+
+> [!IMPORTANT]
+> The script makes AR Remote the home screen and switches off RosCard, other launchers and any apps you
+> installed yourself. It also turns off the lock screen. `tools/restore-apps` switches the apps back on.
+
+1. Download this repository as a ZIP and unpack it. The script needs the whole `tools` folder.
+2. On the remote, turn on **USB debugging** and plug it into the computer.
+3. Run the script for your system, and accept **Allow USB debugging** on the remote.
+
+| System | Run |
 | --- | --- |
-| **Add a room** | lights and switches (relays), lighting scenes, climate, shades, favourites, temperature sensor · **Room Off** in four boxes: *Turns off* · *Your choice* (asked on the remote's Room Off sheet) · *Stays on for a bit* (own minutes per device) · *Never touched* |
-| **Add an activity** | Watch or Listen · logo · source media player (+ input or app) · volume device (+ input) · a switch under each to not power it on at start · navigation remote + command set · **Also turn on**: any number of extra devices (projector, amp, screen, power switches), and under each **button** picked a **check sensor first** box with an on / off toggle: the button isn't pressed while that sensor is in that state · optional start action |
-| **Inputs** | dropdowns of the inputs the source, the amp and each extra media player actually report — leave one empty and that device just switches on |
-| **What else it does** | **Turn off when it starts** (each device: now or after N s) · **Turn on for a few seconds, then off** (each device its own time) · HA action editor for start and end: other devices + sources, lights (dim/colour), switches, delays between steps |
-| **Buttons** | 3 on-screen custom buttons and the red/green/blue/yellow keys — label + script/scene/button |
-| **Copy an activity** | duplicates an activity (devices, inputs, steps, buttons) — set up Netflix once, copy it to Prime and change the name, logo and app |
-| **Home screen icons** | round bubbles or icons only; your own image for any home icon |
-| **Remote settings** | your logo (start-up splash and charging screen), charging screen on/off, wake on pick-up (off / auto / always) and its sensitivity |
-| **Save and program** | pushes the project to the remote |
+| Windows | `tools\install-usb.bat` |
+| macOS, Linux | `bash tools/install-usb.sh` |
 
-Starting an activity, in order:
+The script downloads `adb` if you don't have it, installs the latest app and prints the remote's IP address.
 
-1. turns off anything the previous activity used that this one doesn't;
-2. turns off everything on its **Turn off when the activity starts** list (each straight away or after its own delay);
-3. switches on every **Turn on for a few seconds** device — each one switches itself off after its own time;
-4. powers on its source, amp and every **Also turn on** device, runs the start action and start steps;
-5. waits **7 s** (adjustable per activity on the Inputs page) for everything to wake up, then switches inputs and sets
-   the volume — skipping any device already on the right input. If everything was already on, there's no wait.
-   Room Off or another activity during the wait cancels it.
+### 3. Connect the two
 
-**Room Off** (or the remote's power key) is *everything off*: it pauses the music, turns off every source
-and amp in the room, every **Also turn on** device, everything the activity's start steps turned on, the
-room's lights and switches (untick *Room Off turns off the lights* to leave them), the climate if ticked and
-everything on the room's **Also turns off** list, runs the activity's end steps, then your optional room off action.
-Nothing is turned back on afterwards.
+[![Add the AR Remote integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=ar_remote)
 
-Devices on the room's **Keep running after Room Off** list are the exception: each stays on for its own
-number of minutes and then switches itself off (an amp running down, a passage light to walk out by).
-Starting an activity that uses one of them cancels its timer. All timers are saved, so a Home Assistant
-restart doesn't leave anything running — an overdue timer fires as soon as HA is back.
+Enter the IP address from step 2. The remote links within a few seconds. Give it a fixed address in your
+router if you can.
 
-### Command sets
+## Set up your first room
 
-The navigation remote gets `remote.send_command` with the names the platform
-expects: `apple_tv`, `android_tv`, `roku`, `samsung_tv`, `lg_webos`,
-`ir_generic` (Broadlink / IR learned codes named `up`, `down`, `ok`, `back` …).
-Transport keys fall back to the source media player when the set has no command.
+Open **Settings → Devices & services → AR Remote → Configure**. This is the Composer.
 
-## Changes in 2.9.4
+1. **Add a room.** Choose its lights, scenes, aircon, blinds and favourites, and what Room Off does.
+2. **Add an activity.** Choose Watch or Listen, then the source, the volume device and anything else that must come on.
+3. **Save and program the remote.** The room appears on the remote.
 
-- **New Watch screen.** Picture area (artwork with the title when the source reports it, else the activity's icon
-  or logo), a Playing / Paused / On badge, big round transport keys, one volume pill (minus, level, plus, mute),
-  shortcuts to Lights, Comfort and Switch source that come back to Watch, labelled colour keys and a one-line
-  note of which device the hard keys drive. The D-pad, OK, Back, transport and volume keys work as before.
-- **Watch on the room home while already watching** goes straight to the running activity's screen — nothing is
-  sent, so nothing re-runs. Another source from *Switch* only changes sources.
+Set up one activity properly, then use **Copy an activity** for the rest. Usually only the name, logo and app change.
 
-## Changes in 2.9.3
+<details>
+<summary><b>Everything in the Composer</b></summary>
 
-- **Room Off only when something is on.** The room home hides the Room Off button when no activity runs, no light
-  is on, the aircon is off and no TV / amp of the room is on. The power key still turns the room off.
+<br>
 
-## Changes in 2.9.2
+| Page | What you set |
+| --- | --- |
+| **Room** | Lights and switches, scenes, climate, blinds, favourites, a temperature sensor, and the four Room Off boxes |
+| **Light names** | The name each light has on the remote |
+| **Activity 1: devices** | Watch or Listen, logo or icon, source, volume device, navigation remote and command set, IR device, extra devices to turn on |
+| **Activity 2: sources** | The input for each device, start volume, sound mode, waiting times, and how to turn each device off |
+| **Activity 3: when it starts** | Up to 8 steps: devices → on, off, dim, toggle or press → wait |
+| **Activity 4: when it's switched off** | The same kind of steps, for Room Off, for changing activity, or for both |
+| **Activity 5: buttons** | Three on-screen buttons and the red, green, blue and yellow keys |
+| **IR devices** | Codes the remote sends itself |
+| **Home screen icons** | Look, background photo, round or icons only, your own images |
+| **Remote settings** | Logo, logo clock, charging screen, wake on pick-up, the ⏪ ⏵ ⏹ ⏩ keys, installer PIN |
 
-- **Realistic icons (C4-style).** 56 full-colour icons built into the remote: TV, projector, projector screen,
-  Blu-ray, media box, satellite dish, black floor speaker, ceiling speaker, soundbar, subwoofer, amplifier,
-  turntable, glowing bulb, downlight, pendant, floor lamp, wall aircon, thermostat, fireplace, wooden blinds,
-  curtains, garage, gate, door, lock, doorbell, rooms (lounge, bedroom, kitchen, pool, garden, bar, gym) and a red
-  Room Off button. *Home screen icons → Standard icons: Realistic* (the default) uses them for every home icon you
-  don't pick yourself; *Line* keeps the white outline icons.
-- **Icon library.** Any home icon, and any activity without a logo (*Icon (built-in library)*), can be set from the
-  library: the realistic icons plus 84 line icons. Realistic icons keep their colours; line icons take the accent
-  colour when active. Your own image or logo always wins.
-- Adding icons: realistic ones are SVG in `tools/realistic/icons.svg.html` → `node tools/realistic/render.js`;
-  line ones in `tools/make_icon_library.py`; then run `python3 tools/make_icon_library.py`.
+Good to know:
 
-## Changes in 2.9.1
+- Inputs come from the list each device reports. You can also type one that isn't listed.
+- An extra device can be an IR "on" button. Give it a **turn off with** command, because Home Assistant can't switch off something a button switched on.
+- **Check sensor first** skips such a button while a sensor says the device is already on, or already off.
+- If the source doesn't report titles, use **Show what's playing from** to take the title and picture from another player, such as the TV's Google Cast entity.
+- You can stop an activity from powering on its source or its amp.
 
-- **Icons only, really.** Uploaded home icons and activity logos have their plain background cut away (a white
-  square, a black square, an app-icon tile with rounded corners, holes inside the icon too) and are trimmed to the
-  icon. A plain black or grey icon is drawn white so it shows on the dark screen; coloured logos keep their colours.
-  The Watch / Listen picker shows the logos this way too (bigger, nothing behind them, in *Icons only*).
+</details>
 
-## Changes in 2.9.0
+## Activities
 
-- **No more re-triggering.** Pressing an activity that's already playing (Watch → Lights → back → Netflix) just
-  opens its screen; nothing runs again. Switching between two Watch (or two Listen) activities only changes
-  sources: missing devices power on, inputs switch, devices only the old one used go off. The lights, scene,
-  start and off steps are left alone. Per activity, *Coming from another activity of the same type* can be set to
-  *Run everything again*. Watch → Listen still runs the full start. If the TV was switched off with another
-  remote, pressing the activity again starts it properly.
-- **Activity overview.** *Open an activity* shows it on one page: ① what turns on, ② which sources / volume /
-  sound mode, ③ the scene, what happens when it's switched off — and edits each part from there.
-- **Room Off in four boxes** on the room page, with a summary at the top: 🔴 *Turns off* · 🟠 *Your choice*
-  (lights / aircon / any device: always off, ask with off by default, ask with left on by default, never) ·
-  🔵 *Stays on for a bit* · 🟢 *Never touched* (even when an activity switched it on).
-- **Room Off sheet on the remote.** Tapping Room Off on the screen shows what turns off, a toggle for each
-  *Your choice* item and what stays on (switch off with *Ask first on the remote*). The power key never asks.
-- **C4-style home.** The room's icons in lit round bubbles, or **icons only** (*Home screen icons*). Every home
-  icon (Watch, Listen, Lights, Comfort, Shades, Favourites, Room Off) can be replaced with your own image. The
-  Watch / Listen picker shows the logos round too, with *Playing* under the one that runs.
+![At 0 seconds devices switch on, at 7 seconds inputs and volume are set, at 12 seconds the sound mode is set](docs/images/activity-start.webp)
 
-## Changes in 2.7.0
+These are the default times, and you can change them for each activity. If every device was already on, the first wait is
+skipped. The sound mode step only runs if you pick one.
 
-- **Activity sequences**, like a script, on one page each: **step 3 "When it starts"** and **step 4 "When it's
-  switched off"**. Up to 8 steps per page; each step is *devices → do (on / off / dim to % / toggle / press or run)
-  → then wait*. Start steps run from the first second alongside the devices; off steps run at Room Off / the power
-  key or when switching activity, and look after their own devices. Room Off or a new activity stops a sequence
-  that's still running. The old "turn off when it starts" / "on for a few seconds" lists and the timers page are
-  folded into the steps (existing settings are copied in automatically). The HA script editor is still there,
-  under *Advanced* on step 4.
+- **Pressing a running activity never restarts it.** It just opens the activity's screen.
+- **Changing source only changes the source.** From one Watch activity to another, the lights and scene stay as they are. Set the activity to **Run everything again** if you want the full start.
+- **From Watch to Listen** runs the full start.
+- **If someone turned the TV off another way,** pressing the activity starts it properly.
+- **Room Off or a new activity** cancels anything still waiting to run.
 
-## Changes in 2.6.0
+## Room Off
 
-- Every Also-turn-on device can have a **turn off with** command (activity step 2): an IR "projector off"
-  button, a script or a plug. Room Off and timers use it instead of the on-button.
-- **Reset for a new site** (remote → Installer settings, tap twice): forgets the Home Assistant link, rooms,
-  logos and settings-panel choices and restarts on the setup screen. Wi-Fi and permissions stay.
-- **Keep the clock on for** (Remote settings): 15 s, 30 s, 1 min, 5 min or always — after that the screen goes
-  dark normally, even on the charger.
-- **Show what's playing from** (activity step 1): take the title and picture from another entity, e.g. the TV's
-  Google Cast entity, when the source (Android TV Remote) doesn't report them.
-- A colour / custom button press shows what happened on the remote's screen ("Yellow ✓" or the reason it didn't run).
-- Home on a Watch / Listen screen: short press = the device's home screen (Android TV, Apple TV, Roku …),
-  long press = back to the room page.
-- Settings panel: **Touch sounds** now switches Android's own tap / key sounds (it only added an extra
-  click before). **Vibrate** only shows on remotes that have a vibration motor. **Night dim** shows its
-  hours (22:00–06:00).
-- Colour / custom buttons can toggle a light or switch directly; the room's activity entity shows
-  **last_button** (what was pressed and what happened). Composer pages are numbered and explain themselves.
-- **Also turn on** takes buttons, scripts and scenes too (an IR "projector on" button is pressed).
-  A button on a Room Off list is pressed (a "projector off" button, now or after its minutes).
-- Inputs page: shows the input the device is on now and inputs typed before; type any input that
-  isn't listed (e.g. `Game`); empty = leave the device as it is; new **set the volume to %** (empty = don't change).
-- ⏪ ⏵ ⏹ ⏩ keys: open Lights / Shades / Music / Comfort by default (the icons on the Astrion), or play
-  controls, or run any action — per key under **Remote settings**.
-- Inputs switch after a 7 s wake-up wait (adjustable; skipped when everything was already on), and a
-  device already on the right input is left alone.
-- Room Off powers a receiver off through whichever of its entities can (e.g. the Denon AVR entity when
-  the activity uses the HEOS one). The room's activity entity shows **last_room_off**: what was switched
-  off, pressed, kept running, and anything Home Assistant can't power off.
-- Per-device timers in activities: *turn off when the activity starts* (now or after N s) and
-  *turn on for a few seconds, then off*.
-- Room Off turns the whole room off (lights included, climate optional, extra off list), with an
-  optional *keep running for N minutes* timer per device. Timers survive restarts.
-- Stability: one change at a time per room (a fast double-press can't interleave), a failed setup no
-  longer blocks the webhook until a restart, odd state values and damaged settings can't break
-  setup or state pushes, and the app no longer crashes when a request to it is cut off or a
-  damaged project arrives.
+Every device in a room goes into one of four groups:
 
-## Button routing
+| Group | What happens |
+| --- | --- |
+| 🔴 **Turns off** | Goes off straight away. Everything your activities switch on is here unless you move it. |
+| 🟠 **Your choice** | The remote shows a toggle first. You choose which way it starts. |
+| 🔵 **Stays on for a bit** | Goes off after its own number of minutes, such as a passage light. |
+| 🟢 **Never touched** | Left alone, even if an activity switched it on. |
 
-| Key | Home / lights / other screens | Activity screen |
+The remote's **power key** never asks. It uses the saved choices straight away.
+
+Timers survive a Home Assistant restart. Starting an activity that uses a device cancels that device's timer.
+
+If something stayed on, look at the room's activity entity. Its `last_room_off` attribute lists what was
+switched off, what was kept on, and what Home Assistant can't power off.
+
+## What the keys do
+
+| Key | On an activity screen | On other screens |
 | --- | --- | --- |
-| D-pad, OK | moves the on-screen focus | navigation remote |
-| BACK | previous screen | back / menu command |
-| HOME | room home screen (long press: settings panel) | **short**: the device's home screen (e.g. Android TV home, out of Netflix) · **long**: back to the room page |
-| POWER | Room Off | Room Off |
-| Volume, mute | the room's amp while an activity runs | the room's amp |
-| ⏪ ⏵ ⏹ ⏩ (light / curtain / music / aircon icons) | open Lights / Shades / Music / Comfort (default) — or play controls, or any action, per key under **Remote settings** | same |
-| Colour keys | the activity's colour actions | the activity's colour actions |
-| Left / Right on a light | dims ±10% | — |
+| D-pad, OK | Drives the source | Moves around the screen |
+| Back | Back or menu on the source | Previous screen |
+| Home, short press | The source's own home screen, if it has a navigation remote | The main page |
+| Home, long press | The main page | Settings panel |
+| Volume, mute | The room's amp | The room's amp, while an activity runs |
+| Red, green, blue, yellow | The activity's colour actions | The same, while an activity runs |
+| ⏪ ⏵ ⏹ ⏩ | Lights, blinds, music, comfort | The same |
+| Power | Room Off | Room Off |
 
-Every press is also reported to HA — as the `ar_remote_button` event and the
-**Buttons** event entity (`<key>_short` / `<key>_long`) — so any key can drive an
-automation, including ones nothing is mapped to.
+The main page is the list of rooms, or the room itself if there is only one.
 
-## Entities
+The ⏪ ⏵ ⏹ ⏩ keys open screens because the Astrion prints those icons on them. Under **Remote settings**, each one can
+be a play control or run an action instead. On the Lights screen, left and right dim the selected light in 10% steps.
 
-- `select.<remote>_<room>_activity` — per room, `Off` or an activity (start/stop from HA too)
-- `event.<remote>_buttons`
-- `sensor.<remote>_battery`, `sensor.<remote>_app_version`, `binary_sensor.<remote>_online`
-- `button.<remote>_program_remote`, `button.<remote>_install_update_app`
+<details>
+<summary><b>Command sets</b></summary>
 
-Services: `ar_remote.program`, `ar_remote.install_app`, `ar_remote.start_activity`, `ar_remote.room_off`.
+<br>
 
-## Building the APK
+The command set decides which names are sent to your navigation remote with `remote.send_command`.
 
-GitHub Actions builds `ar-remote.apk` on every push (artifact) and attaches it to
-the release when you push a `v*` tag — that release asset is what
-**Install / update app** downloads.
+| Command set | For |
+| --- | --- |
+| `apple_tv` | Apple TV |
+| `android_tv` | Android TV Remote |
+| `roku` | Roku |
+| `samsung_tv` | Samsung TV |
+| `lg_webos` | LG webOS TV |
+| `ir_generic` | Broadlink and other learned remotes, with codes named `up`, `down`, `ok`, `back` and so on |
 
-Signing: the bundled `android/app/ar-remote.jks` (password `arremote`) keeps
-every build update-compatible. To use your own key, add the secrets
-`AR_KEYSTORE_B64`, `AR_KEYSTORE_PASSWORD`, `AR_KEY_ALIAS`, `AR_KEY_PASSWORD` —
-then uninstall the old build once, since Android won't update across keys.
+If a set has no command for a play key, the key controls the source media player instead.
 
-Local build: `cd android && gradle assembleRelease` (Android SDK required).
+</details>
 
-## Protocol
+## Looks and icons
 
-[`docs/PROTOCOL.md`](docs/PROTOCOL.md) — the remote's HTTP API, webhook messages,
-project and state format, and the HA100 keycode table.
+![The Classic look next to three versions of the Residence look](docs/images/looks.webp)
 
-### The remote itself
+**Classic** is flat and dark with amber accents. **Residence** puts a photo behind glass cards, and comes with
+32 backgrounds. Both work with round icons or with icons only.
 
-- **Your logo.** Copy it to `/config/www/logo.png` and enter `/local/logo.png` under
-  **Remote settings** (leave it empty and the built-in A&R Smart Home logo is used). The remote keeps a copy and shows it for a moment every time the
-  app starts, including straight after a reboot. (Android's own boot animation that plays
-  before the app can't be replaced without rooting the remote.)
-- **Logo clock.** On the charger, after 30 s without a key press (adjustable), the
-  screen shows your logo as a clock face with live hands and the date, dimmed and
-  drifting slightly so nothing burns in. Any key or tap goes back. Set it to
-  *On the charger* (default), *Always* or *Off* under **Remote settings**.
-- **Charging screen.** Put the remote on charge and the screen wakes to an animated ring
-  that fills to the battery level. Any key or a tap clears it.
-- **Wake on pick-up.** With the screen off, lifting the remote (or taking it off the
-  charger) turns the screen on. *Auto* works on any remote (it keeps the motion sensor
-  running while the screen is off); *Battery saver* only uses low-power sensors. The
-  **Pick-up sensor** entity shows what is in use and which motion sensors the remote has.
-- **Watch / Listen picker.** One activity of a kind starts straight away. Two or more
-  (Netflix, Prime, DStv …) show a "What do you want to watch?" screen of logo tiles.
-  Give each activity a logo: **Upload a logo** in the activity's form picks an image
-  from your computer (saved to `/config/ar_remote_media`), or type an address like
-  `/local/netflix.png`.
-- **Rooms is the main page.** The app opens on it, and Home and Room Off go back to it
-  (a single-room house opens straight into the room).
-- **Lights.** Dimmable lights have a slider you can drag with a finger (Left / Right
-  on the D-pad still dims in steps). Switches and relays are on / off.
+![The 56 realistic icons built into the app](docs/images/icons.webp)
 
-### If RosCard comes back
+There are 56 realistic icons and 84 line icons built in. You can also upload your own home icons and activity logos.
+The app cuts away a plain background and trims the image for you.
 
-If the remote shows a clock lock screen again, needs a swipe to unlock, or shows
-RosCard for a moment after updates, the stock launcher has been switched back on
-(Home Assistant also shows a notification). Plug the remote in over USB and run
-`tools/fix-remote.bat` (Windows) or `tools/fix-remote.sh`. It switches RosCard off,
-makes AR Remote the home screen, turns off the lock screen and clock screensaver,
-and writes `tools/fix-report.txt`. `restore-apps` undoes it.
+## Infrared
 
-### Settings on the remote
+The remote has its own IR blaster. Under **Configure → IR devices**, add a device and paste its codes, one per line:
 
-Swipe down from the top edge of the screen (or long-press Home) for the settings
-panel: brightness, quick toggles (logo clock, wake on lift, charging screen, night
-dim, key sounds, vibrate), screen-off time, **Wi-Fi** (search, pick a network, type
-the password, connect), Home Assistant status and the app version. Swipe up from
-the bottom, press Back or the ⌃ button to close it.
+```text
+power: samsung:0x07:0x02
+volume_up: samsung:0x07:0x07
+volume_down: samsung:0x07:0x0B
+```
 
-**Installer settings** (Android settings, restart, check for update, pairing
-address, **reset for a new site**) are behind the PIN you set in Home Assistant → AR Remote → Configure →
-**Remote settings**. Only a hash of the PIN is stored.
+Then pick that device on an activity. Its D-pad, volume and play keys go out as infrared straight away, without
+waiting for Wi-Fi. Keys that have no code still go through Home Assistant.
 
-First start at a new house: the setup screen has a **Connect to Wi-Fi** button, so
-you can join the client's Wi-Fi straight from the remote. On Android 9 and older the
-app joins the network itself; on Android 10+ Android asks you to confirm it.
-Run `tools/fix-remote` once on existing remotes so the Wi-Fi list and screen-off
-time work without extra prompts.
+| Format | Looks like |
+| --- | --- |
+| Pronto hex | `0000 006D 0022 0002 …` |
+| Broadlink learned code | `JgBQAAABJ5MU…` |
+| NEC | `nec:<address>:<command>` |
+| Samsung | `samsung:<address>:<command>` |
+| Raw timings | `raw:<hz>:<µs,µs,…>` |
 
+Home Assistant can use the blaster too. The remote has to point at the device:
+
+```yaml
+action: remote.send_command
+target:
+  entity_id: remote.ar_remote_ir_blaster
+data:
+  device: Samsung TV
+  command: power
+```
+
+## Entities, services and automations
+
+| Entity | What it is |
+| --- | --- |
+| `select.<remote>_<room>_activity` | The room's activity, or `Off`. Change it to start or stop the room. |
+| `event.<remote>_buttons` | Every key press, as `<key>_short` or `<key>_long` |
+| `remote.<remote>_ir_blaster` | Sends IR codes from the remote |
+| `sensor.<remote>_battery` | Battery level, with a `charging` attribute |
+| `binary_sensor.<remote>_online` | Whether the remote answers |
+| `button.<remote>_program_remote` | Sends the rooms and activities again |
+| `button.<remote>_install_update_app` | Updates the app |
+| `sensor.<remote>_app_version`, `sensor.<remote>_pick_up_sensor` | Diagnostics |
+
+| Service | What it does |
+| --- | --- |
+| `ar_remote.start_activity` | Starts an activity, from its `room` and `activity` ids |
+| `ar_remote.room_off` | Turns a `room` off |
+| `ar_remote.program` | Sends the rooms and activities to the remote |
+| `ar_remote.install_app` | Installs the latest app, or the build at `apk_url` |
+
+Every key also fires an `ar_remote_button` event, even if nothing is assigned to it. This gives the voice key a job:
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: ar_remote_button
+    event_data:
+      key: VOICE
+      press: short
+actions:
+  - action: script.good_night
+```
+
+## On the remote
+
+**Settings panel.** Swipe down from the top, or hold Home on any screen that isn't an activity. It has brightness, screen-off time, Wi-Fi,
+night dim, touch sounds, and switches for the logo clock and the charging screen.
+
+**Installer settings.** Android settings, restart, update check and reset for a new site. Set a PIN under **Remote
+settings** to lock them. Only a hash of the PIN is stored.
+
+**Logo clock.** On the charger, your logo becomes a clock face with moving hands. It drifts slightly to protect the screen.
+
+**Wake on pick-up.** Lifting the remote turns the screen on. *Auto* works on any remote but uses some battery.
+*Battery saver* needs a low-power motion sensor, which many remotes don't have.
+
+**A new house.** The first-start screen has a **Connect to Wi-Fi** button, so you can join the client's network from the
+remote. **Reset for a new site** clears the rooms, logos and link, and keeps the Wi-Fi.
+
+## Updating
+
+Update the integration in HACS, then press **Install / update app** on the remote's device page. The app downloads the
+release and installs it without a tap.
+
+If the remote still shows Android's **Install** prompt, run `tools/install-usb` once more. It makes AR Remote the
+*device owner*, the only kind of app this Android version lets install silently. Android refuses that while an account
+is signed in on the remote, so remove the account first.
+
+The version history is in the changelog:
+
+[See what changed](CHANGELOG.md)
+
+## Troubleshooting
+
+| Problem | What to do |
+| --- | --- |
+| RosCard, a lock screen or a clock comes back | Run `tools/fix-remote` over USB. It also writes `tools/fix-report.txt`. |
+| The Wi-Fi list is empty, or the screen-off time won't change | Run `tools/fix-remote` once. It grants the permissions. |
+| A coloured or custom button does nothing | Check `last_button` on the room's activity entity. It says what was pressed and what happened. |
+| Something stays on after Room Off | Check `last_room_off` on the same entity. |
+| An amp or projector misses its input | Raise the waiting time on the activity's sources page. |
+| Picking the remote up doesn't wake it | Check the pick-up sensor entity. It shows which sensor is in use. |
+| You want to uninstall the app | Run `tools/restore-apps` first. It gives up device ownership and switches the old apps back on. |
+
+Still stuck? [Open an issue](https://github.com/marsh4200/ar_remote/issues) with the app version and, if you ran it, the fix report.
+
+## Security
+
+- **Keep the remote on a network you trust.** Its web server on port 8080 has no login, so anyone on the same network can send it commands.
+- **Use your own signing key for client sites.** The key in this repository is public, so that every build can update the last one. Anyone can sign an app with it.
+
+## Development
+
+```text
+android/                      The app (Kotlin, Android 8 and newer)
+custom_components/ar_remote/  The integration
+docs/PROTOCOL.md              HTTP API, webhook messages and keycodes
+tests/                        Integration tests
+tools/                        USB scripts and icon tools
+```
+
+Run the tests on Python 3.13:
+
+```bash
+pip install -r requirements_test.txt
+python -m pytest
+```
+
+Build the app with JDK 17, the Android SDK and Gradle 8.7:
+
+```bash
+cd android
+gradle assembleRelease
+```
+
+GitHub Actions builds the APK on every push to `main` and `dev`. Pushing a `v*` tag attaches `ar-remote.apk` to the release, which is
+the file **Install / update app** downloads.
+
+<details>
+<summary><b>Sign with your own key</b></summary>
+
+<br>
+
+Add these repository secrets: `AR_KEYSTORE_B64`, `AR_KEYSTORE_PASSWORD`, `AR_KEY_ALIAS` and `AR_KEY_PASSWORD`.
+
+Android won't update an app across keys. On a remote that has the old build, run `tools/restore-apps`, uninstall
+the app, then install the new one over USB.
+
+Your remotes also have to download your build. Change `APK_URL` in `custom_components/ar_remote/const.py`, or pass
+`apk_url` to `ar_remote.install_app`.
+
+</details>
+
+<details>
+<summary><b>Add an icon</b></summary>
+
+<br>
+
+1. Realistic icons are SVG in `tools/realistic/icons.svg.html`. Render them with `node tools/realistic/render.js`.
+2. Line icons are in `tools/make_icon_library.py`.
+3. Run `python3 tools/make_icon_library.py` after changing either one.
+
+</details>
+
+## Licence
+
+MIT, by [A&R Smart Home Automation](https://github.com/marsh4200). AR Remote is an independent project. Product
+names belong to their owners.
