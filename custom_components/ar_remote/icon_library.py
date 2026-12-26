@@ -562,5 +562,77 @@ ICON_LIBRARY: dict[str, dict[str, str]] = {
     "grid": {
         "label": "All / more",
         "group": "Line · General"
+    },
+    "spider": {
+        "label": "Spider",
+        "group": "Solid · Scenes"
+    },
+    "bat": {
+        "label": "Bat",
+        "group": "Solid · Scenes"
+    },
+    "robot": {
+        "label": "Robot",
+        "group": "Solid · Scenes"
+    },
+    "arm": {
+        "label": "Strong arm",
+        "group": "Solid · Scenes"
+    },
+    "lightning": {
+        "label": "Lightning",
+        "group": "Solid · Scenes"
+    },
+    "matrix": {
+        "label": "Code",
+        "group": "Solid · Scenes"
+    },
+    "waves": {
+        "label": "Waves",
+        "group": "Solid · Scenes"
+    },
+    "sunset": {
+        "label": "Sunset",
+        "group": "Solid · Scenes"
+    },
+    "siren": {
+        "label": "Siren",
+        "group": "Solid · Scenes"
+    },
+    "pine_tree": {
+        "label": "Christmas tree",
+        "group": "Solid · Scenes"
+    },
+    "city": {
+        "label": "City",
+        "group": "Solid · Scenes"
+    },
+    "crown": {
+        "label": "Crown",
+        "group": "Solid · Scenes"
+    },
+    "rocket": {
+        "label": "Rocket",
+        "group": "Solid · Scenes"
+    },
+    "ghost": {
+        "label": "Ghost",
+        "group": "Solid · Scenes"
+    },
+    "pumpkin": {
+        "label": "Pumpkin",
+        "group": "Solid · Scenes"
+    },
+    "party": {
+        "label": "Party",
+        "group": "Solid · Scenes"
+    },
+    "swords": {
+        "label": "Swords",
+        "group": "Solid · Scenes"
+    },
+    "skull": {
+        "label": "Skull",
+        "group": "Solid · Scenes"
     }
 }

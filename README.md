@@ -17,7 +17,7 @@ volume keys drive the amp, and the coloured keys run whatever you gave them.
 It has two parts. An **Android app** replaces the remote's home screen, and a **Home Assistant integration**
 is where you build the rooms and activities. You never edit YAML or program the remote by hand.
 
-[Install](#install) · [First room](#set-up-your-first-room) · [Activities](#activities) · [Room Off](#room-off) · [Keys](#what-the-keys-do) · [Looks](#looks-and-icons) · [Infrared](#infrared) · [Automations](#entities-services-and-automations) · [Troubleshooting](#troubleshooting)
+[Install](#install) · [First room](#set-up-your-first-room) · [Activities](#activities) · [Cinema lighting](#cinema-lighting) · [Room Off](#room-off) · [Keys](#what-the-keys-do) · [Looks](#looks-and-icons) · [Infrared](#infrared) · [Automations](#entities-services-and-automations) · [Troubleshooting](#troubleshooting)
 
 ![Four screens of the app: the room page, the Watch picker, the lights and the Room Off sheet](docs/images/screens.webp)
 
@@ -96,6 +96,7 @@ Set up one activity properly, then use **Copy an activity** for the rest. Usuall
 | --- | --- |
 | **Room** | Lights and switches, scenes, climate, blinds, favourites, a temperature sensor, and the four Room Off boxes |
 | **Light names** | The name each light has on the remote |
+| **Cinema lighting** | One script with many colour scenes, such as Ocean or Sunset |
 | **Activity 1: devices** | Watch or Listen, logo or icon, source, volume device, navigation remote and command set, IR device, extra devices to turn on |
 | **Activity 2: sources** | The input for each device, start volume, sound mode, waiting times, and how to turn each device off |
 | **Activity 3: when it starts** | Up to 8 steps: devices → on, off, dim, toggle or press → wait |
@@ -127,6 +128,24 @@ skipped. The sound mode step only runs if you pick one.
 - **From Watch to Listen** runs the full start.
 - **If someone turned the TV off another way,** pressing the activity starts it properly.
 - **Room Off or a new activity** cancels anything still waiting to run.
+
+## Cinema lighting
+
+One script that sets the mood, and a page of round colour buttons to run it with.
+
+1. On your dashboard, copy the YAML of the card whose buttons run the script.
+2. Open **Configure → Cinema lighting** and paste it into **Scenes**. The next page shows the scenes it found.
+3. Change the colours to match your lights, then choose **Save and program the remote**.
+
+You can also type the scenes, one per line. Only the name and value are needed:
+
+```text
+Ocean | ocean | waves | #12B8C8 #1E5BFF
+Movie night | movie | film | #F2A541
+```
+
+The room gets a **Cinema** tile, and Watch screens get a shortcut to it. The scene that was started last has the ring, whether it
+was started on the remote, on a dashboard or by an automation. Room Off clears it, and stops the script if it is still running.
 
 ## Room Off
 
@@ -193,7 +212,7 @@ If a set has no command for a play key, the key controls the source media player
 
 ![The 56 realistic icons built into the app](docs/images/icons.webp)
 
-There are 56 realistic icons and 84 line icons built in. You can also upload your own home icons and activity logos.
+There are 56 realistic icons, 84 line icons and 18 solid scene icons built in. You can also upload your own home icons and activity logos.
 The app cuts away a plain background and trims the image for you.
 
 ## Infrared
@@ -357,7 +376,7 @@ Your remotes also have to download your build. Change `APK_URL` in `custom_compo
 <br>
 
 1. Realistic icons are SVG in `tools/realistic/icons.svg.html`. Render them with `node tools/realistic/render.js`.
-2. Line icons are in `tools/make_icon_library.py`.
+2. Line icons and solid scene icons are in `tools/make_icon_library.py`.
 3. Run `python3 tools/make_icon_library.py` after changing either one.
 
 </details>
@@ -365,4 +384,4 @@ Your remotes also have to download your build. Change `APK_URL` in `custom_compo
 ## Licence
 
 MIT, by [A&R Smart Home Automation](https://github.com/marsh4200). AR Remote is an independent project. Product
-names belong to their owners.
+names belong to their owners. The solid scene icons are from [Material Design Icons](https://pictogrammers.com), Apache License 2.0.

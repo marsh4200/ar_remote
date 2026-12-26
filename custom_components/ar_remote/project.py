@@ -8,6 +8,7 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant, State
 
+from .cinema import cinema_of
 from .const import BACKGROUNDS, HOME_ICONS, HOME_STYLES, ICON_SETS, IR_KEYS, LOOKS, KEY_MODES, MEDIA_KEYS, SLOTS_COLOR, SLOTS_CUSTOM
 
 
@@ -162,6 +163,20 @@ def _off_for_remote(hass: HomeAssistant, room: dict) -> dict:
     return {"ask": bool(room.get("off_ask", True)), "turns_off": names, "choices": choices, "stays_on": stays}
 
 
+def _cinema_for_remote(room: dict) -> dict | None:
+    """The cinema lighting page: names, icons and colours. The script stays in HA."""
+    cinema = cinema_of(room)
+    if cinema is None:
+        return None
+    return {
+        "name": cinema["name"],
+        "scenes": [
+            {"id": s["value"], "name": s["name"], "icon": f"icon:{s['icon']}", "colors": s["colors"]}
+            for s in cinema["scenes"]
+        ],
+    }
+
+
 def compile_project(hass: HomeAssistant, config: dict) -> dict:
     """Build the project JSON (labels and entity ids, never actions)."""
     rooms = []
@@ -200,6 +215,7 @@ def compile_project(hass: HomeAssistant, config: dict) -> dict:
                     for e in _ids(room.get("lights"))
                 ],
                 "scenes": _items(hass, room.get("scenes")),
+                "cinema": _cinema_for_remote(room),
                 "climate": {"entity": climate, "name": _name(hass, climate)} if climate else None,
                 "covers": _items(hass, room.get("covers")),
                 "favourites": _items(hass, room.get("favourites")),

@@ -7,6 +7,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
 import android.util.TypedValue
 import android.view.Gravity
@@ -231,6 +232,33 @@ fun Context.bubble(active: Boolean, sizeDp: Int): Drawable = if (Palette.residen
     if (active) setStroke(dp(2), Palette.accent) else setStroke(dp(1), Color.parseColor("#262C36"))
 }
 
+/**
+ * A cinema scene's round button: its one or two colours as light falling on the
+ * dark bubble, from the top left and the bottom right. Accent ring when [active].
+ */
+fun Context.sceneBubble(colors: List<Int>, active: Boolean, sizeDp: Int): Drawable {
+    val alpha = if (active) 0xF2 else 0xB3
+    fun light(color: Int, x: Float, y: Float) = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        gradientType = GradientDrawable.RADIAL_GRADIENT
+        gradientRadius = dp(sizeDp) * 0.72f
+        setGradientCenter(x, y)
+        this.colors = intArrayOf(tinted(color, alpha), tinted(color, 0x00))
+    }
+    val base = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(Color.parseColor("#12161C"))
+    }
+    val ring = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(Color.TRANSPARENT)
+        if (active) setStroke(dp(3), Palette.accent)
+        else setStroke(dp(1), Color.parseColor(if (Palette.residence) "#47FFFFFF" else "#262C36"))
+    }
+    val first = colors.firstOrNull() ?: Palette.accent
+    return LayerDrawable(arrayOf(base, light(first, 0.24f, 0.26f), light(colors.getOrNull(1) ?: first, 0.78f, 0.80f), ring))
+}
+
 /** [color] at [alpha] 0..255. */
 fun tinted(color: Int, alpha: Int): Int = (color and 0x00FFFFFF) or (alpha shl 24)
 
@@ -278,13 +306,13 @@ fun isRealIcon(value: String?): Boolean =
     value != null && (value.startsWith("icon:real_") || value.startsWith("icon:look_"))
 
 private val REALISTIC_HOME = mapOf(
-    "watch" to "real_tv", "listen" to "real_speaker", "lights" to "real_bulb", "comfort" to "real_aircon",
+    "watch" to "real_tv", "listen" to "real_speaker", "lights" to "real_bulb", "cinema" to "real_projector", "comfort" to "real_aircon",
     "shades" to "real_blinds", "favourites" to "real_star", "room_off" to "real_power",
 )
 
 /** The Residence look's icons (glowing bulb, glass TV …); Room Off keeps the red power button. */
 private val RESIDENCE_HOME = mapOf(
-    "watch" to "look_tv", "listen" to "look_speaker", "lights" to "look_bulb", "comfort" to "look_aircon",
+    "watch" to "look_tv", "listen" to "look_speaker", "lights" to "look_bulb", "cinema" to "real_projector", "comfort" to "look_aircon",
     "shades" to "look_blinds", "favourites" to "look_sparkle", "room_off" to "real_power",
 )
 

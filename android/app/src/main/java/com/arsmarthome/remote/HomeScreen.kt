@@ -71,6 +71,12 @@ class HomeScreen(host: Host) : Screen(host) {
                 host.show(LightsScreen(host))
             }
         }
+        room.cinema?.let { c ->
+            val now = c.scene(live.roomScene[room.id])
+            specs += Spec("cinema", R.drawable.lib_projector, c.name, now?.name ?: countText(c.scenes.size, "scene"), now != null, now?.colors) {
+                host.show(CinemaScreen(host))
+            }
+        }
         room.climate?.let { c ->
             val st = live.get(c.entity)
             val off = live.state(c.entity) == "off"
@@ -147,6 +153,8 @@ class HomeScreen(host: Host) : Screen(host) {
         val title: String,
         val sub: String,
         val active: Boolean,
+        /** Cinema: the colours of the scene that is on, behind the icon. */
+        val colors: List<Int>? = null,
         val onClick: () -> Unit,
     )
 
@@ -244,7 +252,7 @@ class HomeScreen(host: Host) : Screen(host) {
             }
         } else {
             val bubble = FrameLayout(ctx).apply {
-                background = ctx.bubble(spec.active, bubbleDp)
+                background = if (spec.colors != null) ctx.sceneBubble(spec.colors, spec.active, bubbleDp) else ctx.bubble(spec.active, bubbleDp)
                 // Glass is see-through: a drop shadow would show inside the ring.
                 if (!Palette.residence) elevation = ctx.dp(6).toFloat()
             }

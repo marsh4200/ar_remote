@@ -37,6 +37,7 @@ from homeassistant.helpers.selector import (
 from homeassistant.util import slugify
 
 from .api import RemoteClient, RemoteError
+from .cinema import DEFAULT_FIELD, DEFAULT_NAME, looks_like_card, parse_card, parse_lines, scenes_to_text
 from .icon_library import ICON_LIBRARY
 from .project import OFF_MODES, off_mode, parse_ir_lines, room_off_plan
 from .const import (
@@ -328,7 +329,7 @@ class ArRemoteComposer(OptionsFlow):
         self._overview = False
         menu = ["add_room"]
         if self.rooms:
-            menu += ["pick_room", "add_activity"]
+            menu += ["pick_room", "cinema", "add_activity"]
         if self._activity_options():
             menu += ["pick_activity", "copy_activity"]
         if self.rooms:
@@ -736,6 +737,85 @@ class ArRemoteComposer(OptionsFlow):
             step_id="room_timers",
             data_schema=vol.Schema(fields),
             description_placeholders={"room": room["name"]},
+        )
+
+    # --------------------------------------------------------- cinema lighting
+
+    async def async_step_cinema(self, user_input: dict | None = None) -> ConfigFlowResult:
+        """Which room's cinema lighting (skipped when there is only one room)."""
+        if user_input is not None and "room" in user_input:
+            self._room_id = user_input["room"]
+            return await self.async_step_cinema_scenes()
+        if len(self.rooms) == 1:
+            self._room_id = self.rooms[0]["id"]
+            return await self.async_step_cinema_scenes()
+        return self.async_show_form(
+            step_id="cinema",
+            data_schema=vol.Schema({vol.Required("room", default=self.rooms[0]["id"]): _select(self._room_options())}),
+        )
+
+    async def async_step_cinema_scenes(self, user_input: dict | None = None) -> ConfigFlowResult:
+        """The script and its scenes: one per line, or a pasted dashboard card."""
+        return await self._cinema_page("cinema_scenes", user_input)
+
+    async def async_step_cinema_check(self, user_input: dict | None = None) -> ConfigFlowResult:
+        """The same page again, filled in from the pasted card, to look over."""
+        return await self._cinema_page("cinema_check", user_input)
+
+    async def _cinema_page(self, step_id: str, user_input: dict | None) -> ConfigFlowResult:
+        room = self._room(self._room_id)
+        if room is None:
+            return await self.async_step_init()
+        stored = room.get("cinema") if isinstance(room.get("cinema"), dict) else {}
+        values = {**stored, "scenes": scenes_to_text(stored.get("scenes"))}
+        errors: dict[str, str] = {}
+        bad: list[str] = []
+        if user_input is not None:
+            text = (user_input.get("scenes") or "").strip()
+            values = {**user_input, "scenes": text}
+            if not text:
+                room.pop("cinema", None)
+                return await self.async_step_init()
+            if looks_like_card(text):
+                card = parse_card(text)
+                if card is not None:
+                    values.update(card, scenes=scenes_to_text(card["scenes"]))
+                    return self._cinema_form("cinema_check", room, values)
+                errors["scenes"] = "cinema_bad_card"
+            else:
+                scenes, bad = parse_lines(text)
+                if bad:
+                    errors["scenes"] = "cinema_bad_lines"
+                elif not user_input.get("script"):
+                    errors["script"] = "cinema_script_needed"
+                else:
+                    room["cinema"] = {
+                        "name": (user_input.get("name") or "").strip() or DEFAULT_NAME,
+                        "script": user_input["script"],
+                        "field": (user_input.get("field") or "").strip() or DEFAULT_FIELD,
+                        "scenes": scenes,
+                    }
+                    return await self.async_step_init()
+        return self._cinema_form(step_id, room, values, errors, bad)
+
+    def _cinema_form(
+        self, step_id: str, room: dict, values: dict, errors: dict | None = None, bad: list[str] | None = None
+    ) -> ConfigFlowResult:
+        schema = vol.Schema(
+            {
+                _opt("scenes", values): TextSelector(TextSelectorConfig(multiline=True)),
+                _opt("script", values): _ent("script"),
+                _opt("field", values, DEFAULT_FIELD): TextSelector(),
+                _opt("name", values, DEFAULT_NAME): TextSelector(),
+            }
+        )
+        return self.async_show_form(
+            step_id=step_id, data_schema=schema, errors=errors or {},
+            description_placeholders={
+                "room": room["name"],
+                "bad": " · ".join((bad or [])[:3]),
+                "icons": ", ".join(n for n, m in ICON_LIBRARY.items() if m["group"].endswith("Scenes")),
+            },
         )
 
     # -------------------------------------------------------------- activities

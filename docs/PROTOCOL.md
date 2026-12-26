@@ -28,7 +28,7 @@ key does, what "Room Off" turns off — lives in the integration.
 | POST   | `/state`    | a state message (section 4) |
 | POST   | `/update`   | `{"url":"https://…/ar-remote.apk"}` — the app downloads it and opens Android's install dialog |
 | POST   | `/ir`       | `{"code":"<Pronto hex \| Broadlink base64 \| nec:a:c \| samsung:a:c \| raw:hz:µs,…>","repeat":1}` — sent from the remote's own IR blaster; `{"ok":false,"error":"this remote has no IR blaster"}` if it has none. `/info` reports `"ir":true` and `"ir_frequencies"`. |
-| POST   | `/navigate` | `{"screen":"home"\|"activity"\|"lights"\|"comfort"\|"shades"\|"favourites"\|"rooms","room":"living"}` |
+| POST   | `/navigate` | `{"screen":"home"\|"activity"\|"lights"\|"cinema"\|"comfort"\|"shades"\|"favourites"\|"rooms","room":"living"}` |
 
 Every reply is `{"ok":true}` or `{"ok":false,"error":"…"}`.
 
@@ -45,6 +45,7 @@ device's Android ID). The reply is JSON.
 | `room_off`    | `room` | everything in the room off (sources, amps, activity devices, lights, off list); keep-running devices switch off after their own timer; then the room off action |
 | `slot`        | `room`, `activity`, `slot` (`custom1..3`, `red`, `green`, `blue`, `yellow`) | runs that slot's action |
 | `run`         | `entity` | scene/script/button/automation |
+| `cinema`      | `room`, `scene` | runs the room's cinema lighting script with that scene |
 | `light`       | `entity`, `action` (`toggle`\|`set`), `brightness` 0–100 | light service |
 | `cover`       | `entity`, `action` (`open`\|`close`\|`stop`) | cover service |
 | `climate`     | `entity`, `action` (`temp_up`\|`temp_down`\|`mode`\|`fan`\|`swing`\|`swing_h`\|`preset`\|`power`), `value` | climate service; `power` toggles the unit |
@@ -72,12 +73,15 @@ device's Android ID). The reply is JSON.
     }],
     "lights":     [{"entity": "light.downlights", "name": "Downlights", "dimmable": true}],
     "scenes":     [{"entity": "scene.evening", "name": "Evening"}],
+    "cinema":     {"name": "Cinema", "scenes": [{"id": "ocean", "name": "Ocean", "icon": "icon:waves", "colors": ["#12B8C8", "#1E5BFF"]}]},
     "climate":    {"entity": "climate.lounge_ac", "name": "Lounge AC"},
     "covers":     [{"entity": "cover.lounge", "name": "Lounge blinds"}],
     "favourites": [{"entity": "script.movie_night", "name": "Movie Night"}]
   }]
 }
 ```
+
+`cinema` is `null` in a room without cinema lighting. `colors` holds one or two.
 
 Labels only — the actions behind custom and colour slots stay in HA.
 
@@ -111,7 +115,7 @@ the screen is off). `/info` reports `wake_sensor`, `pickup` and `logo`.
 ```json
 {
   "full": true,
-  "rooms": {"living": {"activity": "apple_tv"}},
+  "rooms": {"living": {"activity": "apple_tv", "scene": "ocean"}},
   "entities": {
     "light.downlights": {"s": "on", "b": 60},
     "media_player.denon": {"s": "on", "v": 38, "m": false},
@@ -123,6 +127,8 @@ the screen is off). `/info` reports `wake_sensor`, `pickup` and `logo`.
   }
 }
 ```
+
+`scene` is the cinema lighting scene started last, or `null`. It is only sent for rooms that have cinema lighting.
 
 `full: false` merges into what the app already holds.
 

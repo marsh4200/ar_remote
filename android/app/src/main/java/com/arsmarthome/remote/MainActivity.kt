@@ -317,6 +317,7 @@ class MainActivity : AndroidActivity(), Host, ConfigServer.Routes {
     override fun roomOff(choices: Map<String, Boolean>?) {
         val r = room ?: return
         live.roomActivity[r.id] = null
+        live.roomScene[r.id] = null
         val picked = choices?.let { c -> JSONObject().apply { c.forEach { (k, v) -> put(k, v) } } }
         send("room_off", "choices" to picked)
         // Back to the room list, not the room's Listen / Watch page.
@@ -1096,6 +1097,7 @@ class MainActivity : AndroidActivity(), Host, ConfigServer.Routes {
         body.optStr("room")?.let { selectRoom(it) }
         val target: Screen = when (body.optString("screen")) {
             "lights" -> LightsScreen(this)
+            "cinema" -> CinemaScreen(this)
             "comfort" -> ComfortScreen(this)
             "shades" -> ShadesScreen(this)
             "favourites" -> FavouritesScreen(this)

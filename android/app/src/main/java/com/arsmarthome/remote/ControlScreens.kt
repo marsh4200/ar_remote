@@ -192,6 +192,53 @@ class LightsScreen(host: Host, private val from: (() -> Screen)? = null) : Scree
     }
 }
 
+/** Cinema lighting: the room's colour scenes, one press each. The one that is on has the ring. */
+class CinemaScreen(host: Host, private val from: (() -> Screen)? = null) : Screen(host) {
+    override val name = "cinema"
+    override val parent: (() -> Screen) = from ?: { HomeScreen(host) }
+
+    override fun build(): View {
+        val room = host.room ?: return page(empty("No room"))
+        val back: () -> Unit = if (from != null) ({ host.show(from.invoke()) }) else ({ host.home() })
+        val cinema = room.cinema ?: return page(header(room.name, "Cinema lighting", back), empty("No scenes in this room"))
+        val now = host.live.roomScene[room.id]
+        return page(
+            header(room.name, "${cinema.name} lighting", back),
+            ctx.label("Select your ${cinema.name.lowercase()} atmosphere", 15f, Palette.soft),
+            grid(cinema.scenes.map { tile(room, it, it.id == now) }, 3, 12),
+            scroll = true,
+        )
+    }
+
+    private fun tile(room: Room, scene: CinemaScene, on: Boolean): View {
+        val col = ctx.column().apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = ctx.focusBg(android.graphics.Color.TRANSPARENT, 24)
+            setPadding(ctx.dp(2), ctx.dp(6), ctx.dp(2), ctx.dp(6))
+            tag = "cinema-${scene.id}"
+            contentDescription = if (on) "${scene.name}, on" else scene.name
+            clickable {
+                host.live.roomScene[room.id] = scene.id // optimistic; HA confirms via state push
+                host.send("cinema", "scene" to scene.id)
+                host.refreshNow()
+            }
+        }
+        val lib = ctx.libraryIcon(scene.icon)
+        val real = lib != 0 && isRealIcon(scene.icon)
+        val glyph = ctx.homeGlyph(null, if (lib != 0) lib else R.drawable.lib_scene, false, if (real) 52 else 34, tint = !real)
+        val bubble = android.widget.FrameLayout(ctx).apply { background = ctx.sceneBubble(scene.colors, on, 80) }
+        bubble.addView(glyph, android.widget.FrameLayout.LayoutParams(glyph.layoutParams.width, glyph.layoutParams.height, Gravity.CENTER))
+        col.addView(bubble, LinearLayout.LayoutParams(ctx.dp(80), ctx.dp(80)))
+        col.addView(ctx.label(scene.name, 15f, if (on) Palette.accent else Palette.text, bold = true).apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(0, ctx.dp(8), 0, 0)
+        }, matchWrap())
+        return col
+    }
+}
+
 /** One climate entity: big temperature, setpoint, modes. */
 class ComfortScreen(host: Host, private val from: (() -> Screen)? = null) : Screen(host) {
     override val name = "comfort"

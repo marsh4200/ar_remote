@@ -141,6 +141,12 @@ class ActivityScreen(host: Host, val activityId: String) : Screen(host) {
                 host.show(LightsScreen(host, here))
             }
         }
+        room.cinema?.let { c ->
+            val now = c.scene(live.roomScene[room.id])
+            shortcuts += shortcut(device, "cinema", R.drawable.lib_projector, c.name, now?.name ?: "${c.scenes.size} scenes", now != null) {
+                host.show(CinemaScreen(host, here))
+            }
+        }
         room.climate?.let { c ->
             val st = live.get(c.entity)
             val isOff = live.state(c.entity) == "off" || st == null
@@ -214,7 +220,7 @@ class ActivityScreen(host: Host, val activityId: String) : Screen(host) {
             clickable(focusable = false) { onClick() }
         }
 
-    /** Lights / Comfort / Switch: the room's own icon for it, name and status. */
+    /** Lights / Cinema / Comfort / Switch: the room's own icon for it, name and status. */
     private fun shortcut(device: DeviceSettings, key: String, fallback: Int, title: String, sub: String, active: Boolean, onClick: () -> Unit): View {
         val col = ctx.column(2).apply {
             gravity = Gravity.CENTER_HORIZONTAL

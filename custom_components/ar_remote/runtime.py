@@ -11,6 +11,7 @@ from typing import Any
 
 from homeassistant.components import webhook
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EVENT_CALL_SERVICE
 from homeassistant.core import Context, Event, HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -28,6 +29,7 @@ from homeassistant.util import dt as dt_util
 from yarl import URL
 
 from .api import RemoteClient, RemoteError
+from .cinema import called_scene, cinema_of
 from .const import (
     COLOR_KEYS,
     COMMAND_SETS,
@@ -118,6 +120,8 @@ class ArRemoteRuntime:
         self.config: dict = entry.options.get(CONF_PROJECT) or {"rooms": []}
         self.project: dict = {}
         self.current: dict[str, str | None] = {}
+        # Per room: the cinema lighting scene that was started last (until Room Off).
+        self.scene_now: dict[str, str | None] = {}
         self.info: dict[str, Any] = {}
         self.online = False
         self.battery: int | None = None
@@ -188,6 +192,8 @@ class ArRemoteRuntime:
             stored = {}
         current = stored.get("current")
         self.current = current if isinstance(current, dict) else {}
+        scenes = stored.get("scenes")
+        self.scene_now = scenes if isinstance(scenes, dict) else {}
         timers = stored.get("timers")
         if isinstance(timers, dict):
             self._timers = {
@@ -211,6 +217,8 @@ class ArRemoteRuntime:
             self._unsubs.append(
                 async_track_state_change_event(self.hass, list(tracked), self._on_state_change)
             )
+        if any(cinema_of(room) for room in self.config.get("rooms") or []):
+            self._unsubs.append(self.hass.bus.async_listen(EVENT_CALL_SERVICE, self._on_service_call))
         self._unsubs.append(
             async_track_time_interval(self.hass, self._poll, POLL_INTERVAL)
         )
@@ -297,9 +305,23 @@ class ArRemoteRuntime:
     def full_state(self) -> dict:
         return {
             "full": True,
-            "rooms": {rid: {"activity": act} for rid, act in self.current.items()},
+            "rooms": {
+                rid: self._room_state(rid)
+                for rid in dict.fromkeys(
+                    [*self.current, *(r["id"] for r in self.config.get("rooms") or [] if cinema_of(r))]
+                )
+            },
             "entities": {eid: self._compact(eid) for eid in tracked_entities(self.config)},
         }
+
+    def _room_state(self, room_id: str) -> dict:
+        """What is running in a room: its activity and, with cinema lighting, its scene."""
+        out: dict[str, Any] = {"activity": self.current.get(room_id)}
+        cinema = cinema_of(self.room(room_id))
+        if cinema is not None:
+            now = self.scene_now.get(room_id)
+            out["scene"] = now if any(s["value"] == now for s in cinema["scenes"]) else None
+        return out
 
     def _now_playing_map(self) -> dict[str, list[str]]:
         """source -> the entities that say what is playing on it ('Show what's playing from')."""
@@ -460,6 +482,8 @@ class ArRemoteRuntime:
             )
         elif kind == "run":
             await self.run_action(msg.get("entity"))
+        elif kind == "cinema":
+            await self.start_scene(msg.get("room"), msg.get("scene"))
         elif kind == "light":
             await self._light(msg)
         elif kind == "cover":
@@ -1136,6 +1160,7 @@ class ArRemoteRuntime:
             self._cancel_sequences(room_id)
 
             report: dict[str, Any] = {"at": dt_util.now().isoformat(timespec="seconds")}
+            await self._stop_scene(room, never)
             done: set[str] = set()
             if current:
                 done |= await self._end_activity(room_id, current, hold, report, seq_skip=never)
@@ -1210,13 +1235,13 @@ class ArRemoteRuntime:
     async def _set_current(self, room_id: str, act_id: str | None) -> None:
         self.current[room_id] = act_id
         await self._save()
-        self._pending.setdefault("rooms", {})[room_id] = {"activity": act_id}
+        self._pending.setdefault("rooms", {})[room_id] = self._room_state(room_id)
         self._schedule_push()
         async_dispatcher_send(self.hass, self.signal)
 
     async def _save(self) -> None:
         try:
-            await self._store.async_save({"current": self.current, "timers": self._timers})
+            await self._store.async_save({"current": self.current, "timers": self._timers, "scenes": self.scene_now})
         except Exception as err:  # noqa: BLE001 - a full disk must not break the room
             _LOGGER.warning("AR Remote: could not save state: %s", err)
 
@@ -1342,6 +1367,62 @@ class ArRemoteRuntime:
             "automation": "trigger",
         }.get(domain)
         return (domain, service) if service else ("homeassistant", "toggle")
+
+    # --------------------------------------------------------- cinema lighting
+
+    async def start_scene(self, room_id: str | None, scene_id: Any) -> None:
+        """Run the room's cinema script with the scene's value, like the dashboard button does."""
+        cinema = cinema_of(self.room(room_id))
+        if cinema is None:
+            return
+        scene = next((s for s in cinema["scenes"] if s["value"] == str(scene_id)), None)
+        if scene is None:
+            return
+        if self.hass.states.get(cinema["script"]) is None:
+            _LOGGER.warning("AR Remote: cinema lighting script %s doesn't exist", cinema["script"])
+            # The remote already shows the scene as on: put it back, and say why.
+            self._pending.setdefault("rooms", {})[room_id] = self._room_state(room_id)
+            self._pending["toast"] = f"{cinema['script']} not found"
+            self._schedule_push()
+            return
+        # _on_service_call sees this call too, and marks the scene as on.
+        await self._call(
+            "script", "turn_on", cinema["script"], {"variables": {cinema["field"]: scene["value"]}}
+        )
+
+    @callback
+    def _on_service_call(self, event: Event) -> None:
+        """A cinema scene was started, from the remote, a dashboard or an automation."""
+        data = event.data
+        if data.get("domain") != "script":
+            return
+        for room in self.config.get("rooms") or []:
+            cinema = cinema_of(room)
+            if cinema is None:
+                continue
+            scene = called_scene(cinema, data.get("domain"), data.get("service"), data.get("service_data"))
+            if scene is None:
+                continue
+            self.scene_now[room["id"]] = scene
+            self._pending.setdefault("rooms", {})[room["id"]] = self._room_state(room["id"])
+            self._schedule_push()
+            self.hass.async_create_task(self._save(), "ar_remote save scene")
+
+    async def _stop_scene(self, room: dict, never: set[str]) -> None:
+        """Room Off: no scene is on any more. A moving scene (police, fades) is still
+        running its script and would switch the lights on again, so that stops first."""
+        cinema = cinema_of(room)
+        if cinema is None:
+            return
+        self.scene_now[room["id"]] = None
+        script = cinema["script"]
+        state = self.hass.states.get(script)
+        if state is None or state.state != "on" or script in never:
+            return
+        try:
+            await self.hass.services.async_call("script", "turn_off", {"entity_id": script}, blocking=True)
+        except Exception as err:  # noqa: BLE001 - Room Off carries on
+            _LOGGER.warning("AR Remote: could not stop %s: %s", script, err)
 
     async def run_action(self, entity_id: str | None) -> None:
         if not entity_id or "." not in entity_id:

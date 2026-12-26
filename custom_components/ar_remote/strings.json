@@ -23,6 +23,7 @@
         "menu_options": {
           "add_room": "Add a room",
           "pick_room": "Edit a room and its Room Off",
+          "cinema": "Cinema lighting (colour scenes)",
           "add_activity": "Add an activity (Watch / Listen)",
           "pick_activity": "Open an activity (what it turns on, sources, scene, buttons)",
           "copy_activity": "Copy an activity (e.g. Netflix → Prime)",
@@ -181,6 +182,45 @@
               "off_never": "Even when an activity switched it on — e.g. a pool pump, a gate light, the amp in another zone."
             }
           }
+        }
+      },
+      "cinema": {
+        "title": "Cinema lighting",
+        "description": "Choose the room to set up.",
+        "data": {
+          "room": "Room"
+        }
+      },
+      "cinema_scenes": {
+        "title": "{room} — cinema lighting",
+        "description": "One script, many scenes. **Quickest way:** copy your dashboard card's YAML, paste it into **Scenes** and submit. The next page shows what was found.\n\nOr type them, for example:\n\n`Ocean | ocean | waves | #12B8C8 #1E5BFF`\n\nScene icons: {icons}. Any other built-in icon name works too.",
+        "data": {
+          "scenes": "Scenes",
+          "script": "Script that sets the lights",
+          "field": "Script field that gets the scene",
+          "name": "Name on the remote"
+        },
+        "data_description": {
+          "scenes": "One per line: name | value | icon | one or two colours. Only the name and value are needed. Clear the box to take cinema lighting off this room.",
+          "script": "The script each scene runs. Filled in for you when you paste a card.",
+          "field": "The name in the script's data. In data: scene: ocean it is scene.",
+          "name": "The tile's name on the room page and while watching."
+        }
+      },
+      "cinema_check": {
+        "title": "{room} — check the scenes",
+        "description": "This is what your card holds. The colours are only a first guess for the buttons on the remote: change them to match your lights. They don't change the lights themselves.\n\nScene icons: {icons}.",
+        "data": {
+          "scenes": "Scenes",
+          "script": "Script that sets the lights",
+          "field": "Script field that gets the scene",
+          "name": "Name on the remote"
+        },
+        "data_description": {
+          "scenes": "One per line: name | value | icon | one or two colours. Only the name and value are needed. Clear the box to take cinema lighting off this room.",
+          "script": "The script each scene runs. Filled in for you when you paste a card.",
+          "field": "The name in the script's data. In data: scene: ocean it is scene.",
+          "name": "The tile's name on the room page and while watching."
         }
       },
       "add_activity": {
@@ -621,6 +661,9 @@
           "lights_icon": "Lights icon",
           "lights_upload": "…or upload your own",
           "lights": "…or an image address",
+          "cinema_icon": "Cinema icon",
+          "cinema_upload": "…or upload your own",
+          "cinema": "…or an image address",
           "comfort_icon": "Comfort icon",
           "comfort_upload": "…or upload your own",
           "comfort": "…or an image address",
@@ -645,7 +688,10 @@
     "error": {
       "pin_length": "The PIN must be 4 to 8 digits.",
       "ir_name_needed": "Give the new IR device a name.",
-      "ir_bad_lines": "Some lines aren't name: code — {bad}"
+      "ir_bad_lines": "Some lines aren't name: code — {bad}",
+      "cinema_bad_lines": "These lines don't fit name | value | icon | #colour #colour, use an unknown icon, or repeat a value — {bad}",
+      "cinema_bad_card": "No buttons that run a script with data were found in that card. Paste the whole card's YAML.",
+      "cinema_script_needed": "Choose the script that sets the lights."
     }
   },
   "selector": {

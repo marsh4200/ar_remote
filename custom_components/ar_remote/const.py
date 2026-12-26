@@ -46,7 +46,7 @@ BACKGROUNDS = [
     "colour_midnight", "colour_twilight",
 ]
 # Home icons the installer can replace with an uploaded image.
-HOME_ICONS = ["watch", "listen", "lights", "comfort", "shades", "favourites", "room_off"]
+HOME_ICONS = ["watch", "listen", "lights", "cinema", "comfort", "shades", "favourites", "room_off"]
 # Going from one activity to another of the same kind (Netflix → Apple TV).
 SWITCH_MODES = ["sources", "full"]
 SLOTS_CUSTOM = ["custom1", "custom2", "custom3"]

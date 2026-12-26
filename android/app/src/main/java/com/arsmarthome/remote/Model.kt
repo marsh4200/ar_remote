@@ -48,6 +48,30 @@ data class RoomOff(
     }
 }
 
+/** A cinema lighting scene. [colors]: one or two, for its round button. */
+data class CinemaScene(val id: String, val name: String, val icon: String, val colors: List<Int>)
+
+/** The room's cinema lighting page. The script behind it stays in Home Assistant. */
+data class Cinema(val name: String, val scenes: List<CinemaScene>) {
+    fun scene(id: String?): CinemaScene? = scenes.firstOrNull { it.id == id }
+
+    companion object {
+        fun parse(o: JSONObject?): Cinema? {
+            if (o == null) return null
+            val scenes = o.optJSONArray("scenes").objects().mapNotNull { s ->
+                val id = s.optStr("id") ?: return@mapNotNull null
+                CinemaScene(
+                    id, s.optString("name", id), s.optString("icon", ""),
+                    s.optJSONArray("colors").strings().mapNotNull { c ->
+                        try { android.graphics.Color.parseColor(c) } catch (e: IllegalArgumentException) { null }
+                    }.take(2),
+                )
+            }
+            return if (scenes.isEmpty()) null else Cinema(o.optStr("name") ?: "Cinema", scenes)
+        }
+    }
+}
+
 data class Room(
     val id: String,
     val name: String,
@@ -59,6 +83,7 @@ data class Room(
     val covers: List<Item>,
     val favourites: List<Item>,
     val off: RoomOff = RoomOff(),
+    val cinema: Cinema? = null,
 ) {
     fun activity(id: String?): Activity? = activities.firstOrNull { it.id == id }
     fun activitiesOf(kind: String): List<Activity> = activities.filter { it.kind == kind }
@@ -168,6 +193,7 @@ data class Project(
             covers = items(r.optJSONArray("covers")),
             favourites = items(r.optJSONArray("favourites")),
             off = RoomOff.parse(r.optJSONObject("off")),
+            cinema = Cinema.parse(r.optJSONObject("cinema")),
         )
 
         private fun items(arr: JSONArray?): List<Item> =
@@ -179,11 +205,14 @@ data class Project(
 class LiveState {
     val entities = HashMap<String, JSONObject>()
     val roomActivity = HashMap<String, String?>()
+    /** Room → the cinema lighting scene that is on. */
+    val roomScene = HashMap<String, String?>()
 
     fun apply(json: JSONObject) {
         if (json.optBoolean("full", false)) {
             entities.clear()
             roomActivity.clear()
+            roomScene.clear()
         }
         json.optJSONObject("entities")?.let { ents ->
             ents.keys().forEach { id -> ents.optJSONObject(id)?.let { entities[id] = it } }
@@ -191,6 +220,7 @@ class LiveState {
         json.optJSONObject("rooms")?.let { rooms ->
             rooms.keys().forEach { id ->
                 roomActivity[id] = rooms.optJSONObject(id)?.optStr("activity")
+                roomScene[id] = rooms.optJSONObject(id)?.optStr("scene")
             }
         }
     }
